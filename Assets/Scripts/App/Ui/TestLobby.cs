@@ -1,5 +1,7 @@
 using System.Threading.Tasks;
 using TMPro;
+using Unity.Services.Authentication;
+using Unity.Services.Core;
 using Unity.Services.Lobbies;
 using Unity.Services.Lobbies.Models;
 using UnityEngine;
@@ -16,11 +18,17 @@ public class TestLobby : MonoBehaviour
     [SerializeField]
     private Button _joinLobbyButton;
 
+    [SerializeField]
+    private Button _closeButton;
+
     public string lobbyName = "TestLobby";
     private Lobby currentLobby;
 
+    private bool isHost = false;
+    private bool isUGSReady  = false;
 
-    void Start()
+
+    async void Start()
     {
         var dropdownOptions = new System.Collections.Generic.List<TMP_Dropdown.OptionData>
         {
@@ -32,10 +40,38 @@ public class TestLobby : MonoBehaviour
         _joinNum.AddOptions(dropdownOptions);
         _createLobbyButton.onClick.AddListener( () => _ =OnClickCreateLobby());
         _joinLobbyButton.onClick.AddListener( () => _ = OnClickJoinLobby());
+        _closeButton.onClick.AddListener( () => _ = OnClickClose());
+
+        await InitializeUGS();
+    }
+
+    async Task InitializeUGS()
+    {
+        try
+        {
+            await UnityServices.InitializeAsync();
+
+            if (!AuthenticationService.Instance.IsSignedIn)
+            {
+                await AuthenticationService.Instance.SignInAnonymouslyAsync();
+            }
+
+            isUGSReady = true;
+            Debug.Log("✅ Unity Services Initialized");
+        }
+        catch (System.Exception e)
+        {
+            Debug.LogError("UGS Initialization Failed: " + e);
+        }
     }
 
     async Task OnClickCreateLobby()
     {
+        if ( !isUGSReady )
+        {
+            Debug.Log($"サービスへの初期化が行われていません"); 
+            return;
+        }
         var input = _joinNum.options[_joinNum.value].text;
         if( !int.TryParse(input, out var joinNum))
         {
@@ -51,8 +87,7 @@ public class TestLobby : MonoBehaviour
             Debug.Log("✅ Lobby Created: " + currentLobby.Name);
             Debug.Log("Lobby ID: " + currentLobby.Id);
 
-            // 作成したLobby IDを自動でInputFieldに表示
-            //lobbyIdInput.text = currentLobby.Id;
+            isHost = true;
         }
         catch (System.Exception e)
         {
@@ -63,7 +98,11 @@ public class TestLobby : MonoBehaviour
 
     async Task OnClickJoinLobby()
     {
-        Debug.Log("OnClickJjoinLobby");
+        if ( !isUGSReady )
+        {
+            Debug.Log($"サービスへの初期化が行われていません"); 
+            return;
+        }
         var queryResult = await LobbyService.Instance.QueryLobbiesAsync(new QueryLobbiesOptions());
         foreach (var lobby in queryResult.Results)
         {
@@ -82,10 +121,60 @@ public class TestLobby : MonoBehaviour
         {
             currentLobby = await LobbyService.Instance.JoinLobbyByIdAsync(lobbyId);
             Debug.Log("✅ Joined Lobby: " + currentLobby.Name);
+
+            isHost = false;
         }
         catch (System.Exception e)
         {
             Debug.LogError("Failed to join lobby: " + e);
+        }
+    }
+
+    async Task OnClickClose()
+    {
+        if (currentLobby == null) return;
+
+        if (isHost)
+        {
+            await CloseLobbyAsHost();
+        }
+        else
+        {
+            await LeaveLobbyAsClient();
+        }
+    }
+
+    async Task CloseLobbyAsHost()
+    {
+        try
+        {
+            await LobbyService.Instance.DeleteLobbyAsync(currentLobby.Id);
+            Debug.Log("✅ Lobby closed by host");
+        }
+        catch (System.Exception e)
+        {
+            Debug.LogError("Failed to close lobby: " + e);
+        }
+        finally
+        {
+            await HandleLobbyClosed();
+        }
+    }
+
+    async Task LeaveLobbyAsClient()
+    {
+        try
+        {
+            await LobbyService.Instance.RemovePlayerAsync(currentLobby.Id, AuthenticationService.Instance.PlayerId);
+            Debug.Log("✅ Left lobby as client");
+        }
+        catch (System.Exception e)
+        {
+            Debug.LogError("Failed to leave lobby: " + e);
+        }
+        finally
+        {
+            await HandleLobbyClosed();
         }
     }
 
@@ -94,5 +183,36 @@ public class TestLobby : MonoBehaviour
         _joinNum.ClearOptions();
         _createLobbyButton.onClick.RemoveAllListeners();
         _joinLobbyButton.onClick.RemoveAllListeners();
+    }
+
+    
+    // Lobbyの状態を定期チェック
+    async Task PollLobbyStatus()
+    {
+        while (currentLobby != null)
+        {
+            await Task.Delay(2000); // 2秒ごとにチェック
+            try
+            {
+                currentLobby = await LobbyService.Instance.GetLobbyAsync(currentLobby.Id);
+            }
+            catch
+            {
+                Debug.LogWarning("Lobby closed or unavailable. Returning to title.");
+                await HandleLobbyClosed();
+                break;
+            }
+        }
+    }
+
+    // ホスト/クライアント共通のUIリセット処理
+    async Task HandleLobbyClosed()
+    {
+        currentLobby = null;
+        isHost = false;
+
+        _joinNum.value = 0;
+        Debug.Log("Returned to title screen.");
+        await Task.CompletedTask;
     }
 }
