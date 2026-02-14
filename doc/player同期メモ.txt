@@ -1,0 +1,46 @@
+Player
+OnNetworkSpawn
+　サーバー側：Playerの初期化（位置・向きなど）を行う
+　　　　　　　決まったパラメータは初期化専用RPCでクライアントに通知
+
+　クライアント側：初期化まちのポーリング処理開始
+　　　　　　　　　→　クライアントはOnNetworkSpawnよりも前に初期化専用RPCが届いている可能性もあるので
+　　　　　　　　　　 どちらもそろって初めて準備完了になるのでポーリングする
+
+　　　　　　　　　※準備完了後、サーバーに準備完了通知PRCをなげる
+
+NetworkVariable<Vector3> Position = new NetworkVariable<Vector3>(
+        new NetworkVariableSettings
+        {
+            WritePermission = NetworkVariablePermission.ServerOnly, // サーバーだけ書き込む
+            ReadPermission = NetworkVariablePermission.Everyone,    // 全クライアントが読む
+            SendTickrate = 20f,                                     // 1秒20回送信くらいが目安
+            NetworkChannel = NetworkChannel.Unreliable              // 欠落しても問題ない
+        }
+    );
+
+    →　Variableで送信頻度などが変更できなくなったのでRPCを使う形に変更
+
+Position.OnValueChanged += OnStateChanged{
+    サーバー側：transform書き換え
+    クライアント側：補完してtransform書き換え
+
+}
+
+
+準備完了通知PRC
+　→サーバー側は接続人数分の準備完了がとどいたら許諾PRCをなげる
+
+許諾RPC
+　→クライアントのプレイスタート（入力受付開始）
+
+
+マウスクリック
+　クライアント側：ナビメッシュ判定で移動先が取得できたら移動先を専用PRCでなげる
+　　　　　　　　　 予測で移動処理は開始しておく
+　
+　サーバー側：移動先座標をうけとってナビメッシュから経路探索して移動処理開始
+　　　　　　　移動先許諾RPCをクライアントに通知
+　　　　　　　
+　　　　　　　→許諾OKの場合はクライアント側はなにもしない。NGだったときだけ予測終了
+　 

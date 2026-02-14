@@ -5,9 +5,7 @@ using UnityEngine;
 public static class UnityThreadGuard
 {
     private static int mainThreadId;
-
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
-    private static void Init()
+    public static void Init()
     {
         mainThreadId = Thread.CurrentThread.ManagedThreadId;
     }
