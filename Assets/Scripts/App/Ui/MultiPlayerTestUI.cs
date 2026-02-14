@@ -1,6 +1,7 @@
 using System;
 using Unity.Netcode;
 using UnityEngine;
+using UnityEngine.Rendering.Universal;
 using UnityEngine.UIElements;
 
 namespace HelloWorld
@@ -41,16 +42,51 @@ namespace HelloWorld
         
         void OnDisable()
         {
+            shutdownNetworkManager();
             hostButton.clicked -= OnHostButtonClicked;
             clientButton.clicked -= OnClientButtonClicked;
             serverButton.clicked -= OnServerButtonClicked;
         }
 
-        void OnHostButtonClicked() => NetworkManager.Singleton.StartHost();
+        void OnApplicationQuit()
+        {
+            Debug.Log("OnApplicationQuit");
+            shutdownNetworkManager();
+        }
 
-        void OnClientButtonClicked() => NetworkManager.Singleton.StartClient();
+        void shutdownNetworkManager()
+        {
+            var nm = NetworkManager.Singleton;
+            if ( nm != null)
+            {
+                if (nm.IsListening)
+                    nm.Shutdown();   
+            }
+        }
 
-        void OnServerButtonClicked() => NetworkManager.Singleton.StartServer();
+        void OnHostButtonClicked()
+        {
+            if (!NetworkManager.Singleton.IsListening)
+            {
+                NetworkManager.Singleton.StartHost();
+            }
+        }
+
+        void OnClientButtonClicked()
+        {
+            if (!NetworkManager.Singleton.IsListening)
+            {
+                NetworkManager.Singleton.StartClient();
+            }
+        }
+
+        void OnServerButtonClicked()
+        {
+            if (!NetworkManager.Singleton.IsListening)
+            {
+                NetworkManager.Singleton.StartServer();
+            }
+        }
 
         // Disclaimer: This is not the recommended way to create and stylize the UI elements, it is only utilized for the sake of simplicity.
         // The recommended way is to use UXML and USS. Please see this link for more information: https://docs.unity3d.com/Manual/UIE-USS.html

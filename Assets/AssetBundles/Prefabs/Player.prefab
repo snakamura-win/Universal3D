@@ -244,6 +244,14 @@ MonoBehaviour:
         m_CallState: 2
     m_ActionId: 063723aa-367d-4c0f-a8ae-2d2bd8afab42
     m_ActionName: 'GamePlay/OnClick[/Mouse/leftButton]'
+  - m_PersistentCalls:
+      m_Calls: []
+    m_ActionId: 55d91a12-e2cc-4b5f-abcd-bd66551170ea
+    m_ActionName: 'GamePlay/CameraRotate[/Mouse/delta]'
+  - m_PersistentCalls:
+      m_Calls: []
+    m_ActionId: 5c23ce53-926c-4b9b-9a00-426e3813391b
+    m_ActionName: 'GamePlay/CameraZoom[/Mouse/scroll]'
   m_NeverAutoSwitchControlSchemes: 0
   m_DefaultControlScheme: 
   m_DefaultActionMap: GamePlay

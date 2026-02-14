@@ -359,7 +359,7 @@ PrefabInstance:
     - target: {fileID: 8144055241616916740, guid: 5831a0b1fce0b74488ef20fd393c91bc, type: 3}
       propertyPath: m_NavMeshData
       value: 
-      objectReference: {fileID: 23800000, guid: f27d06127c844cf4188ac302c5065b9c, type: 2}
+      objectReference: {fileID: 23800000, guid: 8abb5559d3b8ef2498c8220814382381, type: 2}
     - target: {fileID: 8144055241616916740, guid: 5831a0b1fce0b74488ef20fd393c91bc, type: 3}
       propertyPath: m_OverrideVoxelSize
       value: 0

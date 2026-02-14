@@ -1,5 +1,6 @@
 using Unity.Netcode;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 namespace App
 {
@@ -59,6 +60,13 @@ namespace App
             {
                 // Spawn済み && 初期パラメータセット済みなら描画開始_
                 _renderer.enabled= true;
+
+                // カメラもここでアタッチする_
+                var playerCamera = gameObject.AddComponent<PlayerCamera>();
+                var playerInput = gameObject.GetComponent<PlayerInput>();
+                playerCamera.SetInput(playerInput);
+                playerCamera.target = transform;
+                playerCamera.cameraToControl = Camera.main;
             }
 
             SyncServerPos();

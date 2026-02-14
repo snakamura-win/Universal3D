@@ -22,10 +22,10 @@ public class PlayerController : MonoBehaviour
     // Input Action で呼び出される
     public void OnClick(InputAction.CallbackContext context)
     {
-        Debug.Log($"OnClick!!!!!!!");
+        if (!context.started) return;
 
-        if (!context.performed) return;
-
+        Debug.Log($"OnClick started");
+        
         // OwnerのPlayer以外は入力による操作は行わない_
         if (!_networkPlayer.IsOwner) return;
 
