@@ -5,19 +5,13 @@ using UnityEngine.InputSystem;
 
 public class PlayerController : MonoBehaviour
 {
-    public Camera mainCamera;
+    [SerializeField]
+    private NetworkPlayer _networkPlayer;
     public float moveSpeed = 5f;
 
     private Vector3[] pathCorners;
     private int currentCorner = 0;
     private bool moving = false;
-
-    private NetworkPlayer _networkPlayer;
-
-    private void Awake()
-    {
-        _networkPlayer = GetComponent<NetworkPlayer>();
-    }
 
     // Input Action で呼び出される
     public void OnClick(InputAction.CallbackContext context)
@@ -31,7 +25,7 @@ public class PlayerController : MonoBehaviour
 
         Debug.Log($"OnClick MousePos:{Mouse.current.position.ReadValue()} Camera:{Camera.main}");
 
-        mainCamera = Camera.main;
+        var mainCamera = Camera.main;
 
         Vector2 screenPos = Mouse.current.position.ReadValue();
         Ray ray = mainCamera.ScreenPointToRay(screenPos);
