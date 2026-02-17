@@ -78,26 +78,35 @@ public class ConnectionManager : MonoBehaviour, IManager
 
     /// <summary>
     /// クイックマッチ開始（将来的なLobby/Relay対応用）
+    /// Host/Clientで接続.
     /// </summary>
-    public async UniTask StartQuickMatch()
+    public async UniTask<bool> StartQuickMatch(System.Threading.CancellationToken externalCt)
     {
         Debug.Log("ConnectionManager: Starting Quick Match...");
         
         var ct = this.GetCancellationTokenOnDestroy();
 
-        // 仮の実装: ホストとして起動
-        if (NetworkManager.Singleton.StartHost())
+        // Clientとして入れる接続があればはいる.
+        if (!TryStartClient())
         {
-            // シーン遷移（NetcodeのSceneManagerを使用）
-            // LoadSceneAsyncなどを待機したい場合は、ここでUniTaskで待機可能
-            NetworkManager.Singleton.SceneManager.LoadScene("LobbyScene", LoadSceneMode.Single);
-        }
-        else
-        {
-            Debug.LogError("ConnectionManager: Failed to start host.");
+            // 接続できる部屋がないのでホストとして起動.
+            if (NetworkManager.Singleton.StartHost())
+            {
+                // ゲームへは接続人数が揃うまで待機.
+            }
+            else
+            {
+                Debug.LogError("ConnectionManager: Failed to start host.");
+                return false;
+            }
         }
 
-        await UniTask.CompletedTask;
+        return true;
+    }
+
+    // クライアントとして接続しにいく.
+    bool TryStartClient() {
+        return NetworkManager.Singleton.StartClient(); 
     }
 
     #region Network Events
