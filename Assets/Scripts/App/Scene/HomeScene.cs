@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 public class HomeScene : MonoBehaviour
 {
@@ -8,9 +9,12 @@ public class HomeScene : MonoBehaviour
         ScreenCurtain.Instance.Hide(AppConfig.CurtainReason.AppInitializing);
     }
 
-    // Update is called once per frame
-    void Update()
+    public void StartLobby()
     {
-        
+        // シーン遷移のフェード開始.
+        ScreenCurtain.Instance.Show(AppConfig.CurtainReason.SceneTransition);
+
+        var sceneChange = SceneManager.LoadSceneAsync("Scene/Lobby");
+
     }
 }

@@ -3,6 +3,8 @@ using UnityEngine.UIElements;
 
 public class HomeSceneUi : MonoBehaviour
 {
+    [SerializeField]
+    private HomeScene _homeScene;
     private UIDocument _uiDocument;
 
     void SetUp()
