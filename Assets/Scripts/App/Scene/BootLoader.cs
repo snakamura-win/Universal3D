@@ -14,6 +14,6 @@ public class BootLoader : MonoBehaviour
         Debug.Log("BootScene to HomeScene");
 
         // 終わったらHomeへ
-        UnityEngine.SceneManagement.SceneManager.LoadScene("Scenes/HomeScene");
+        UnityEngine.SceneManagement.SceneManager.LoadScene("Scenes/Home");
     }
 }

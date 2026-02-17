@@ -1,15 +1,15 @@
 using UnityEngine;
 using Unity.Services.Lobbies;
-using Unity.Services.Lobbies.Models;
-using Unity.Services.Authentication;
 using System.Threading.Tasks;
+
+using NetCodeLobby = Unity.Services.Lobbies.Models.Lobby;
 
 public class UGSLobbyTest : MonoBehaviour
 {
     public string lobbyName = "TestLobby";
     public int maxPlayers = 2;
 
-    private Lobby currentLobby;
+    private NetCodeLobby currentLobby;
 
     async void Start()
     {

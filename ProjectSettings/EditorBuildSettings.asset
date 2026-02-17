@@ -6,10 +6,10 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
-    path: Assets/Scenes/BootScene.unity
+    path: Assets/Scenes/Boot.unity
     guid: 0330426f1dc3a0d4599b41b5cb85d6a4
   - enabled: 1
-    path: Assets/Scenes/HomeScene.unity
+    path: Assets/Scenes/Home.unity
     guid: 0a4882507c56ec94591eb3b38022899e
   m_configObjects:
     com.unity.addressableassets: {fileID: 11400000, guid: 78c0bb8f68d78bd419b0b4500a262841, type: 2}

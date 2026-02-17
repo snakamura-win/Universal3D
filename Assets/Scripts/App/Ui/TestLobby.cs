@@ -7,6 +7,8 @@ using Unity.Services.Lobbies.Models;
 using UnityEngine;
 using UnityEngine.UI;
 
+using NetCodeLobby = Unity.Services.Lobbies.Models.Lobby;
+
 public class TestLobby : MonoBehaviour
 {
     [SerializeField]
@@ -22,7 +24,7 @@ public class TestLobby : MonoBehaviour
     private Button _closeButton;
 
     public string lobbyName = "TestLobby";
-    private Lobby currentLobby;
+    private NetCodeLobby currentLobby;
 
     private bool isHost = false;
     private bool isUGSReady  = false;
