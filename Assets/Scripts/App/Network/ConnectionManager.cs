@@ -1,8 +1,10 @@
 using System;
-using System.Threading.Tasks;
+using System.Threading;
+using Cysharp.Threading.Tasks; // 1. UniTaskの追加
 using Unity.Netcode;
 using Unity.Services.Authentication;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 public class ConnectionManager : MonoBehaviour, IManager
 {
@@ -16,72 +18,89 @@ public class ConnectionManager : MonoBehaviour, IManager
             return;
         }
         Instance = this;
-
-        DontDestroyOnLoad(gameObject);
     }
 
     /// <summary>
     /// Boot時に AppController から呼ばれる初期化処理
     /// </summary>
-    public async Task InitializeAsync()
+    public async UniTask InitializeAsync(System.Threading.CancellationToken externalCt)
     {
         Debug.Log("ConnectionManager: Initializing...");
+        
+        // externalCt (親の都合) と GetCancellationTokenOnDestroy (自分の都合) をリンク
+        using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(
+            externalCt, 
+            this.GetCancellationTokenOnDestroy() // // GameObjectの破棄に連動するキャンセル用トークンを取得
+        );
 
-        // 1. 匿名サインイン (Lobby/Relay利用に必須)
         try
         {
+            // 2. 匿名サインイン
             if (!AuthenticationService.Instance.IsSignedIn)
             {
-                await AuthenticationService.Instance.SignInAnonymouslyAsync();
+                // .AsUniTask() を使い、キャンセル対応させる
+                await AuthenticationService.Instance.SignInAnonymouslyAsync()
+                    .AsUniTask()
+                    .AttachExternalCancellation(linkedCts.Token);
+                
                 Debug.Log($"ConnectionManager: Signed in as {AuthenticationService.Instance.PlayerId}");
             }
+        }
+        catch (OperationCanceledException)
+        {
+            Debug.LogWarning("ConnectionManager: Initialization was cancelled.");
+            return;
         }
         catch (Exception e)
         {
             Debug.LogError($"ConnectionManager: Login Failed: {e.Message}");
-            throw; // 初期化失敗を AppController に伝える
+            throw; 
         }
 
-        // 2. NGOのイベント購読などの初期設定
+        // 3. NGOのイベント購読
         SubscribeToNetworkEvents();
         
-        await Task.CompletedTask; 
+        // Task.CompletedTask の代わりに UniTask.CompletedTask または return だけでOK
+        await UniTask.CompletedTask; 
     }
 
-    /// <summary>
-    /// アプリ終了時または破棄時に AppController から逆順で呼ばれる
-    /// </summary>
     public void Shutdown()
     {
         Debug.Log("ConnectionManager: Shutting down...");
         
         UnsubscribeFromNetworkEvents();
 
-        // ネットワークが動いていれば停止する
         if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening)
         {
             NetworkManager.Singleton.Shutdown();
         }
     }
 
-/// <summary>
-    /// 将来的に Lobby/Relay を使って「ホストかクライアントか」を自動判別して接続する
+    /// <summary>
+    /// クイックマッチ開始（将来的なLobby/Relay対応用）
     /// </summary>
-    public async Task StartQuickMatch()
+    public async UniTask StartQuickMatch()
     {
-        // ここに「ロビーを探す -> なければ作る」のロジックを実装していく
-        // 現時点では、一旦シンプルに Host として起動する例を書いておきます
         Debug.Log("ConnectionManager: Starting Quick Match...");
         
-        // 仮の実装: 常にホストとして起動
-        NetworkManager.Singleton.StartHost();
-        
-        // ホストならロビーシーンへ遷移させる
-        NetworkManager.Singleton.SceneManager.LoadScene("LobbyScene", UnityEngine.SceneManagement.LoadSceneMode.Single);
+        var ct = this.GetCancellationTokenOnDestroy();
 
-        await Task.CompletedTask;
+        // 仮の実装: ホストとして起動
+        if (NetworkManager.Singleton.StartHost())
+        {
+            // シーン遷移（NetcodeのSceneManagerを使用）
+            // LoadSceneAsyncなどを待機したい場合は、ここでUniTaskで待機可能
+            NetworkManager.Singleton.SceneManager.LoadScene("LobbyScene", LoadSceneMode.Single);
+        }
+        else
+        {
+            Debug.LogError("ConnectionManager: Failed to start host.");
+        }
+
+        await UniTask.CompletedTask;
     }
 
+    #region Network Events
     private void SubscribeToNetworkEvents()
     {
         if (NetworkManager.Singleton == null) return;
@@ -105,4 +124,5 @@ public class ConnectionManager : MonoBehaviour, IManager
     {
         Debug.Log($"Client Disconnected: {clientId}");
     }
+    #endregion
 }

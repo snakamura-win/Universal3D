@@ -1,0 +1,18 @@
+:root {
+}
+
+.actionButton {
+    font-size: 20px;
+    transition-property: scale;
+    transition-duration: 0.2s;
+    margin-top: 5px;
+    margin-right: 5px;
+    margin-bottom: 5px;
+    margin-left: 5px;
+}
+
+.actionButton:hover {
+    scale: 1.2 1.2;
+    transition-property: scale;
+    transition-duration: 0.2s;
+}

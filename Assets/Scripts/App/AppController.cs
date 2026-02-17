@@ -1,35 +1,29 @@
 using UnityEngine;
 using System.Collections.Generic;
-using System.Threading.Tasks;
+using Cysharp.Threading.Tasks; // 1. UniTaskのネームスペースを追加
+using Unity.Services.Core;
 
 public class AppController : MonoBehaviour
 {
-    // アプリケーションの起動時の設定
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void LightweightMode()
     {
         QualitySettings.vSyncCount = 0;
         Application.targetFrameRate = 30;
         Application.runInBackground = true;
-
-        //QualitySettings.SetQualityLevel(0, true);
-        //QualitySettings.shadows = ShadowQuality.Disable;
         QualitySettings.lodBias = 0.5f;
-
         Time.fixedDeltaTime = 1f / 30f;
 
-        // Unity Main Thread Guard Initialize_
-        UnityThreadGuard.Init();
+        // UniTaskを使用する場合、独自のThreadGuardは不要になることが多いですが、
+        // 既存の仕組みがある場合はそのまま呼び出します。
+        // UnityThreadGuard.Init(); 
     }
 
     public static AppController Instance { get; private set; }
 
-    // 管理するマネージャーたち
-    private List<IManager> _managers = new List<IManager>();
+    private readonly List<IManager> _managers = new List<IManager>();
 
-    // 各マネージャーのプロパティ（外部からアクセス用）
     public ConnectionManager Connection { get; private set; }
-    // public DataManager Data { get; private set; } // 今後追加
 
     private void Awake()
     {
@@ -37,28 +31,45 @@ public class AppController : MonoBehaviour
         Instance = this;
         DontDestroyOnLoad(gameObject);
 
-        // マネージャーのインスタンスを生成・登録
         SetupManagers();
     }
 
     private void SetupManagers()
     {
-        // ここでインスタンスを取得/生成してリストに入れる
         Connection = GetComponentInChildren<ConnectionManager>();
-        
-        _managers.Add(Connection);
-        // _managers.Add(Data); // 今後増えたらここに追加するだけ
+        if (Connection != null) _managers.Add(Connection);
     }
 
-    public async Task InitializeAllServices()
+    // 2. Task を UniTask に変更
+    public async UniTask InitializeAllServices()
     {
-        // 1. Unity Services 自体の初期化（全サービス共通の土台）
-        await Unity.Services.Core.UnityServices.InitializeAsync();
+        // 3. GameObjectが破棄された時にタスクを止めるためのトークン
+        var ct = this.GetCancellationTokenOnDestroy();
 
-        // 2. 登録された各マネージャーを順番に初期化
-        foreach (var manager in _managers)
+        try
         {
-            await manager.InitializeAsync();
+            Debug.Log("Initializing Unity Services...");
+            // Unity Servicesの初期化 (UniTaskはTaskからの暗黙変換に対応しています)
+            await UnityServices.InitializeAsync().AsUniTask().AttachExternalCancellation(ct);
+
+            // 4. 各マネージャーを順番に初期化
+            foreach (var manager in _managers)
+            {
+                Debug.Log($"Initializing: {manager.GetType().Name}");
+                // IManager側のInitializeAsyncもUniTaskを返す前提です
+                await manager.InitializeAsync(ct);
+            }
+            
+            Debug.Log("All services initialized successfully.");
+        }
+        catch (System.OperationCanceledException)
+        {
+            Debug.LogWarning("Initialization was cancelled because the AppController was destroyed.");
+        }
+        catch (System.Exception e)
+        {
+            Debug.LogError($"Initialization failed: {e.Message}");
+            throw; // エラーを上位に伝播
         }
     }
 
@@ -66,20 +77,16 @@ public class AppController : MonoBehaviour
     {
         Debug.Log("AppController: Starting Shutdown Sequence...");
 
-        // 起動順と逆に終了させていく.
-        var reverseManagers = new List<IManager>(_managers);
-        reverseManagers.Reverse();
-
-        foreach (var manager in reverseManagers)
+        // 終了処理は通常同期的に行われるため、Reverseして実行
+        for (int i = _managers.Count - 1; i >= 0; i--)
         {
-            try 
+            try
             {
-                manager.Shutdown();
+                _managers[i].Shutdown();
             }
             catch (System.Exception e)
             {
-                // 一つのマネージャーが失敗しても、他を止めてはいけない
-                Debug.LogError($"{manager.GetType().Name} shutdown failed: {e.Message}");
+                Debug.LogError($"{_managers[i].GetType().Name} shutdown failed: {e.Message}");
             }
         }
     }

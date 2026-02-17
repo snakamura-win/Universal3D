@@ -1,0 +1,8 @@
+<ui:UXML xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements" noNamespaceSchemaLocation="../UIElementsSchema/UIElements.xsd" editor-extension-mode="False">
+    <Style src="project://database/Assets/Source/Ui/uss/HomeScene.uss?fileID=7433441132597879392&amp;guid=cabcada7ad190d042b92d70b8f995d0d&amp;type=3#HomeScene"/>
+    <ui:VisualElement style="flex-grow: 1; width: 150px; justify-content: center; margin-top: 30px; margin-right: 30px; margin-bottom: 30px; margin-left: 30px;">
+        <ui:Button text="Lobby" name="Button-Lobby" class="actionButton"/>
+        <ui:Button text="Dummy" name="Button-Dummy1" class="actionButton"/>
+        <ui:Button text="Dummy" name="Button-Dummy2" class="actionButton"/>
+    </ui:VisualElement>
+</ui:UXML>
