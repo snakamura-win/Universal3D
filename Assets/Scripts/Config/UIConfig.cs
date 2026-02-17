@@ -4,7 +4,8 @@ public static class UIConfig
     {
         Default = 0,
         GameHUD = 10,
-        Dialog = 100,
+        MenuUI = 100,
+        Dialog = 300,
         Loading = 800,
         SystemError = 900
     }

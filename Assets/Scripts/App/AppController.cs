@@ -2,6 +2,7 @@ using UnityEngine;
 using System.Collections.Generic;
 using Cysharp.Threading.Tasks; // 1. UniTaskのネームスペースを追加
 using Unity.Services.Core;
+using Unity.VectorGraphics;
 
 public class AppController : MonoBehaviour
 {
@@ -19,11 +20,15 @@ public class AppController : MonoBehaviour
         // UnityThreadGuard.Init(); 
     }
 
+    // アプリ終了時かの判定で利用.
+    public bool IsAppQuitting { get; private set; }
+
     public static AppController Instance { get; private set; }
 
     private readonly List<IManager> _managers = new List<IManager>();
 
     public ConnectionManager Connection { get; private set; }
+    public AppSceneManager SceneManager { get; private set; }
 
     private void Awake()
     {
@@ -32,12 +37,18 @@ public class AppController : MonoBehaviour
         DontDestroyOnLoad(gameObject);
 
         SetupManagers();
+
+        // アプリ終了時処理を購読.
+        Application.quitting += () => IsAppQuitting = true;
     }
 
     private void SetupManagers()
     {
         Connection = GetComponentInChildren<ConnectionManager>();
         if (Connection != null) _managers.Add(Connection);
+
+        SceneManager = GetComponentInChildren<AppSceneManager>();
+        if (SceneManager != null) _managers.Add(SceneManager);
     }
 
     // 2. Task を UniTask に変更

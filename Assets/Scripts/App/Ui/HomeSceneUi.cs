@@ -4,7 +4,7 @@ using UnityEngine.UIElements;
 public class HomeSceneUi : MonoBehaviour
 {
     [SerializeField]
-    private HomeScene _homeScene;
+    private Home _homeScene;
     private UIDocument _uiDocument;
 
     void SetUp()
@@ -13,7 +13,7 @@ public class HomeSceneUi : MonoBehaviour
 
         var root = _uiDocument.rootVisualElement;
         root.Q<Button>("Button-Lobby").clicked += () => {
-            Debug.Log("Click Lobby");
+            _homeScene.StartLobby();
         };
         root.Q<Button>("Button-Dummy1").clicked += () =>
         {
