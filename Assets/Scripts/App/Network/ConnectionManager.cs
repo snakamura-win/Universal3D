@@ -1,23 +1,45 @@
 using System;
 using System.Threading;
 using Cysharp.Threading.Tasks; // 1. UniTaskの追加
+using R3;
 using Unity.Netcode;
 using Unity.Services.Authentication;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 
-public class ConnectionManager : MonoBehaviour, IManager
+public class ConnectionManager : NetworkBehaviour, IManager
 {
+    public enum ConnectionStatus
+    {
+        Offline,    // ネットワーク開始前
+        Connecting, // 接続試行中
+        Online      // 接続完了・同期中
+    }
+
     public static ConnectionManager Instance { get; private set; }
+
+    // 現在の状態を公開（初期値はOffline）
+    public readonly ReactiveProperty<ConnectionStatus> Status = new(ConnectionStatus.Offline);
+
+    // 接続・接続切れのイベント購読
+    private Subject<(bool isConnected, ulong clientId)> _conntected = new Subject<(bool isConnected, ulong clientId)>();
+    public Observable<(bool isConnected, ulong clientId)> ConnectedEvent => _conntected;
+
+    private CompositeDisposable _connectedDisposable = new ();
+
+    // 同期オブジェクトのためのヒエラルキーRoot.
+    [SerializeField]
+    private Transform _networkRoot;
+    public Transform NetworkTransform { get; private set;}
 
     private void Awake()
     {
-        if (Instance != null && Instance != this)
-        {
-            Destroy(gameObject);
-            return;
-        }
+        if (Instance != null) { Destroy(gameObject); return; }
+
         Instance = this;
+        if ( transform.parent == null )
+        {
+            DontDestroyOnLoad(gameObject);
+        }
     }
 
     /// <summary>
@@ -93,6 +115,7 @@ public class ConnectionManager : MonoBehaviour, IManager
             if (NetworkManager.Singleton.StartHost())
             {
                 // ゲームへは接続人数が揃うまで待機.
+                await UniTask.Yield();
             }
             else
             {
@@ -109,29 +132,51 @@ public class ConnectionManager : MonoBehaviour, IManager
         return NetworkManager.Singleton.StartClient(); 
     }
 
+    public override void OnDestroy()
+    {
+        base.OnDestroy();
+
+        _connectedDisposable?.Dispose();
+        _connectedDisposable = null;
+    }
+
     #region Network Events
     private void SubscribeToNetworkEvents()
     {
-        if (NetworkManager.Singleton == null) return;
-        NetworkManager.Singleton.OnClientConnectedCallback += OnClientConnected;
-        NetworkManager.Singleton.OnClientDisconnectCallback += OnClientDisconnect;
+        var networkManager = NetworkManager.Singleton;
+        if (networkManager == null) return;
+
+        _connectedDisposable?.Clear();
+
+        // 接続イベントを購読.
+        Observable.FromEvent<ulong>(
+             h => NetworkManager.Singleton.OnClientConnectedCallback += h,
+             h => NetworkManager.Singleton.OnClientConnectedCallback -= h
+            )
+            .Subscribe( clientId =>
+            {
+                Debug.Log($"Client Connected: {clientId}");
+                _conntected.OnNext((true, clientId));
+            })
+            .AddTo(_connectedDisposable);
+
+        // 切断イベントを購読.
+        Observable.FromEvent<ulong>(
+             h => NetworkManager.Singleton.OnClientDisconnectCallback += h,
+             h => NetworkManager.Singleton.OnClientDisconnectCallback -= h
+            )
+            .Subscribe( clientId =>
+            {
+                Debug.Log($"Client Disconnected: {clientId}");
+                _conntected.OnNext((false, clientId));
+            })
+            .AddTo(_connectedDisposable);
     }
 
     private void UnsubscribeFromNetworkEvents()
     {
-        if (NetworkManager.Singleton == null) return;
-        NetworkManager.Singleton.OnClientConnectedCallback -= OnClientConnected;
-        NetworkManager.Singleton.OnClientDisconnectCallback -= OnClientDisconnect;
+        _connectedDisposable?.Clear();
     }
 
-    private void OnClientConnected(ulong clientId)
-    {
-        Debug.Log($"Client Connected: {clientId}");
-    }
-
-    private void OnClientDisconnect(ulong clientId)
-    {
-        Debug.Log($"Client Disconnected: {clientId}");
-    }
     #endregion
 }
