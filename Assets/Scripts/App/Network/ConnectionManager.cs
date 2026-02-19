@@ -18,7 +18,8 @@ public class ConnectionManager : NetworkBehaviour, IManager
     public static ConnectionManager Instance { get; private set; }
 
     // 現在の状態を公開（初期値はOffline）
-    public readonly ReactiveProperty<ConnectionStatus> Status = new(ConnectionStatus.Offline);
+    private readonly ReactiveProperty<ConnectionStatus> StatusRP = new(ConnectionStatus.Offline);
+    public Observable<ConnectionStatus> Status => StatusRP;
 
     // 接続・接続切れのイベント購読
     private Subject<(bool connected,ulong cliendId)> _conntected = new ();
@@ -32,7 +33,8 @@ public class ConnectionManager : NetworkBehaviour, IManager
         NetworkVariableReadPermission.Everyone,
         NetworkVariableWritePermission.Server
     );
-    public int ConnectionPlayerNum => _clientPlayerNum.Value;
+    private readonly ReactiveProperty<int> _clientPlayerNumRP = new (0);
+    public ReadOnlyReactiveProperty<int> ClientPlayerNum => _clientPlayerNumRP;
 
     // 同期オブジェクトのためのヒエラルキーRoot.
     [SerializeField]
@@ -86,9 +88,6 @@ public class ConnectionManager : NetworkBehaviour, IManager
             Debug.LogError($"ConnectionManager: Login Failed: {e.Message}");
             throw; 
         }
-
-        // 初期化時にNGOのイベント購読登録しておく.
-        SubscribeToNetworkEvents();
         
         // Task.CompletedTask の代わりに UniTask.CompletedTask または return だけでOK
         await UniTask.CompletedTask; 
@@ -96,10 +95,9 @@ public class ConnectionManager : NetworkBehaviour, IManager
 
     public void Shutdown()
     {
-        Debug.Log("ConnectionManager: Shutting down...");
-
         if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening)
         {
+            Debug.Log("ConnectionManager: Shutting down...");
             NetworkManager.Singleton.Shutdown();
         }
     }
@@ -155,7 +153,7 @@ public class ConnectionManager : NetworkBehaviour, IManager
             if (!nm.StartClient())
             {
                 Debug.LogError("StartClient: Failed to initiate StartClient");
-                nm.Shutdown();
+                Shutdown();
                 return false;
             }
 
@@ -189,10 +187,7 @@ public class ConnectionManager : NetworkBehaviour, IManager
         }
         
         // 失敗・タイムアウト・キャンセル時の共通処理
-        if (nm != null)
-        {
-            nm.Shutdown();
-        }
+        Shutdown();
         
         return false;
     }
@@ -201,25 +196,22 @@ public class ConnectionManager : NetworkBehaviour, IManager
     private async UniTask WaitShutdown(CancellationToken ct)
     {
         var nm = NetworkManager.Singleton;
-        Debug.Log($"WaitShutdown Start nm:{nm.IsListening}");
         var time = 0f;
         while (nm.IsListening || nm.ShutdownInProgress)
         {
             // TimeOutをすぎても状態変わらない場合は処理を戻す.
             if (time > NetworkConfig.ConnectionTimeout)
             {
-                Debug.Log($"WaitShutdown break nm:{nm.IsListening}");
                 Debug.LogError("NetworkManager.IsListening が false になりません。強制的に処理を進めます。");
                 break; 
             }
 
-            time += Time.realtimeSinceStartup;
+            time += Time.unscaledDeltaTime;
             await UniTask.Yield(PlayerLoopTiming.Update, ct);
         }
 
         // 解除後も念の為0.5秒まつ.
         await UniTask.Delay(500, ignoreTimeScale: true, cancellationToken: ct);
-        Debug.Log($"WaitShutdown End nm:{nm.IsListening}");
     }
 
     private async UniTask<bool> TryStartHostAsync(CancellationToken ct)
@@ -232,7 +224,7 @@ public class ConnectionManager : NetworkBehaviour, IManager
             {
                 Debug.LogError("StartHost: Failed to initiate StartClient");
                 // ホスト起動プロセスに失敗.
-                nm.Shutdown();
+                Shutdown();
                 return false;
             }
 
@@ -261,10 +253,7 @@ public class ConnectionManager : NetworkBehaviour, IManager
         }
 
         // 失敗・タイムアウト・キャンセル時の共通処理
-        if ( nm != null )
-        {
-            nm.Shutdown();
-        }
+        Shutdown();
 
         return false;
     }
@@ -272,6 +261,8 @@ public class ConnectionManager : NetworkBehaviour, IManager
     public override void OnDestroy()
     {
         base.OnDestroy();
+
+        _clientPlayerNumRP?.Dispose();
 
         _connectedDisposable?.Dispose();
         _connectedDisposable = null;
@@ -281,25 +272,32 @@ public class ConnectionManager : NetworkBehaviour, IManager
 
     public override void OnNetworkSpawn()
     {
-        Status.Value = ConnectionStatus.Online;
+        StatusRP.Value = ConnectionStatus.Online;
+
+        // Network系のイベント購読.
+        SubscribeToNetworkEvents();
     }
 
     public override void OnNetworkDespawn()
     {
-        Status.Value = ConnectionStatus.Offline;
+        StatusRP.Value = ConnectionStatus.Offline;
+
+        // Network系のイベント購読終了.
+        UnsubscribeFromNetworkEvents();
+    }
+
+    private void OnPlayerNumValueChanged(int prev, int next)
+    {
+        _clientPlayerNumRP.Value = next;
     }
 
     private void SubscribeToNetworkEvents()
     {
         var nm = NetworkManager.Singleton;
-        Debug.Log($"SubscribeToNetworkEvents networkManager:{nm}");
 
         if (nm == null) return;
 
         _connectedDisposable?.Clear();
-
-        Debug.Log("SubscribeToNetworkEvents");
-
         // 接続イベントを購読.
         Observable.FromEvent<ulong>(
              h => NetworkManager.Singleton.OnClientConnectedCallback += h,
@@ -334,9 +332,25 @@ public class ConnectionManager : NetworkBehaviour, IManager
                 {
                     _clientPlayerNum.Value = nm.ConnectedClients.Count; 
                 }
+                else if (NetworkManager.Singleton!=null && clientId == NetworkManager.Singleton.LocalClientId)
+                {
+                    // 自身が回線から切断されたので状態を通知しておく.
+                    _clientPlayerNumRP.Value = 0;
+                }
                 _conntected.OnNext((false, clientId));
             })
             .AddTo(_connectedDisposable);
+
+        // NetworkVariableを購読.
+        _clientPlayerNum.OnValueChanged += OnPlayerNumValueChanged;
+    }
+
+    private void UnsubscribeFromNetworkEvents()
+    {
+        _connectedDisposable.Clear();
+
+        // NetworkVariableの購読停止.
+        _clientPlayerNum.OnValueChanged -= OnPlayerNumValueChanged;
     }
 
     #endregion

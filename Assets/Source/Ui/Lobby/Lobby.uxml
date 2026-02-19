@@ -1,12 +1,27 @@
-<ui:UXML xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements" noNamespaceSchemaLocation="../UIElementsSchema/UIElements.xsd" editor-extension-mode="False">
-    <Style src="project://database/Assets/Source/Ui/Lobby/Lobby.uss?fileID=7433441132597879392&amp;guid=0636ca4cdaae62e43bf8128a9ddb4ad7&amp;type=3#Lobby"/>
-    <ui:VisualElement name="Root" style="flex-grow: 1; -unity-text-align: upper-left; margin-top: 30px; margin-right: 30px; margin-bottom: 30px; margin-left: 30px; height: 100%;">
-        <ui:VisualElement name="TopLayout" style="flex-grow: 1; justify-content: center;">
-            <ui:Button text="マッチング" name="Button-StartMatching" class="menuButton"/>
-            <ui:Button text="Home" name="Button-GoHome" class="menuButton"/>
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements" xsi="http://www.w3.org/2001/XMLSchema-instance" engine="UnityEngine.UIElements" editor="UnityEditor.UIElements" noNamespaceSchemaLocation="../../UIElementsSchema/UIElements.xsd" editor-extension-mode="False">
+    <ui:VisualElement name="ScreenRoot" style="flex-grow: 1; justify-content: flex-end; align-items: center; padding-bottom: 5%;">
+        <ui:VisualElement name="MainMenu" style="flex-direction: row; align-items: center;">
+            <ui:Button text="戻る" name="BtnBack" style="width: 250px; height: 80px; font-size: 30px; margin-right: 20px;"/>
+            <ui:Button text="マッチング" name="BtnMatch" style="width: 250px; height: 80px; font-size: 30px;"/>
         </ui:VisualElement>
-        <ui:VisualElement name="BottomLayout" style="flex-grow: 0; align-content: auto; justify-content: flex-end; height: auto; margin-top: auto; margin-bottom: 0%;">
-            <ui:ProgressBar name="Lobby-ProgressBar" style="width: 80%; align-self: center; height: 20px;"/>
+        <ui:VisualElement name="DebugOverlay" style="position: absolute; top: 4%; right: 4%; background-color: rgba(0, 0, 0, 0.85); padding: 3%; border-radius: 20px; border-width: 4px; border-color: white; width: 45%; max-width: 900px; picking-mode: Ignore; scale: 2 2; transform-origin: right top;">
+            <ui:Label text="[ SYSTEM DEBUG ]" style="color: yellow; -unity-font-style: bold; font-size: 40px; margin-bottom: 5%; border-bottom-width: 2px; border-color: rgba(255, 255, 255, 0.5);"/>
+            <ui:VisualElement style="flex-direction: row; justify-content: space-between; margin-bottom: 2%;">
+                <ui:Label text="Role:" style="color: rgb(180, 180, 180); font-size: 30px;"/>
+                <ui:Label text="Hunter" name="DebugRole" style="color: white; font-size: 30px; -unity-font-style: bold;"/>
+            </ui:VisualElement>
+            <ui:VisualElement style="flex-direction: row; justify-content: space-between; margin-bottom: 2%;">
+                <ui:Label text="PlayerNum:" style="color: rgb(180, 180, 180); font-size: 30px;"/>
+                <ui:Label text="4 / 8" name="DebugPlayerNum" style="color: white; font-size: 30px; -unity-font-style: bold;"/>
+            </ui:VisualElement>
+            <ui:VisualElement style="flex-direction: row; justify-content: space-between; margin-bottom: 2%;">
+                <ui:Label text="State:" style="color: rgb(180, 180, 180); font-size: 30px;"/>
+                <ui:Label text="Matching..." name="DebugState" style="color: white; font-size: 30px; -unity-font-style: bold;"/>
+            </ui:VisualElement>
+            <ui:VisualElement style="flex-direction: row; justify-content: space-between;">
+                <ui:Label text="Log:" style="color: rgb(180, 180, 180); font-size: 30px;"/>
+                <ui:Label text="Waiting for server" name="DebugText" style="color: white; font-size: 30px; -unity-font-style: bold;"/>
+            </ui:VisualElement>
         </ui:VisualElement>
     </ui:VisualElement>
 </ui:UXML>

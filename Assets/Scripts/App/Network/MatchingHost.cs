@@ -25,37 +25,39 @@ public class MatchingHost : MonoBehaviour
     public ReadOnlyReactiveProperty<MatchState> StateRP => _stateRP;
 
     private CancellationTokenSource  _cancelToken;
-
     // Roomの接続
     public async UniTask StartMatching()
     {
-        _cancelToken?.Cancel();
-        _cancelToken?.Dispose();
+        // 実行中に外部でnullにされてもいいようにローカルに対比してStop.
+        var currentToken = _cancelToken;
+        _cancelToken = null;
+        currentToken?.Cancel();
+        currentToken?.Dispose();
 
+        // 新規でキャンセルトークンを発行.
         _cancelToken = new ();
         var token = _cancelToken.Token;
 
         try
         {
             _stateRP.Value = MatchState.Searching;
-            Start();
+            SetupEvent();
 
             // 部屋にはいる.
             // 部屋がない場合はHostとして参加.あればクライアントとして参加.
             var join = await ConnectionManager.Instance.StartQuickMatch(token);
             if (!join)
             {
-                _stateRP.Value = MatchState.Error;
-                Stop();
+                HandleMatchError();
                 return;
             }
+
             _stateRP.Value = MatchState.Join;
 
             // 他のプレイヤー接続まち.
             await WaitingForPlayers(token);
 
-            // ゲーム準備まち.
-            await WatingForReady(token);
+
         }
         catch (OperationCanceledException)
         {
@@ -66,11 +68,16 @@ public class MatchingHost : MonoBehaviour
         catch (Exception e)
         {
             Debug.LogError($"Matching Error: {e.Message}");
-            _stateRP.Value = MatchState.Error;
-            Stop();
+            HandleMatchError();
         }
 
         _stateRP.Value = MatchState.Idle;
+    }
+
+    private void HandleMatchError()
+    {
+        _stateRP.Value = MatchState.Error;
+        Stop();
     }
 
     // プレイヤー人数まち.
@@ -82,29 +89,75 @@ public class MatchingHost : MonoBehaviour
         await UniTask.Yield(ct);
         _stateRP.Value = MatchState.WaitingOtherPlayer;
 
-        // プレイヤー人数まちを行う.
-        // ConnectionPlayerNumはサーバー側でインクリメントしてNetworkVariableで同期.
-        while(cm.ConnectionPlayerNum < NetworkConfig.MatchingHostPlayerMax)
+        // 人数が揃ったあとも切断の可能性があるためReadyも含めまつ.
+        while (true)
         {
             await UniTask.Yield(ct);
+
+            // キャンセルチェック.
+            ct.ThrowIfCancellationRequested();
+
+            // プレイヤー人数まちを行う.
+            // ConnectionPlayerNumはサーバー側でインクリメントしてNetworkVariableで同期.
+            while(cm.ClientPlayerNum.CurrentValue < NetworkConfig.MatchingHostPlayerMax)
+            {
+                await UniTask.Yield(ct);
+            }
+
+            // ここから人数まちとReadyチェックを並列で監視していきます.
+            using (var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(ct))
+            {
+                var lct = linkedCts.Token;
+                _stateRP.Value = MatchState.WiatingReady;
+
+                try
+                {
+                    int completedTaskIndex = await UniTask.WhenAny(
+                        MonitorPlayerLeft(lct), // Index 0: 人数監視
+                        WatingForReady(lct)     // Index 1: サーバー側の準備まち.
+                    );
+
+                    // どちらかが終わったら、もう一方をキャンセル
+                    linkedCts.Cancel();
+
+                    if (completedTaskIndex == 0)
+                    {
+                        // 人数に変更があったので再度プレイヤーまちへ.
+                        _stateRP.Value = MatchState.WaitingOtherPlayer;
+                        continue; 
+                    }
+
+                    // WatingForReady が無事に終わった場合
+                    break; 
+                }
+                catch (OperationCanceledException)
+                {
+                    // ct（全体）がキャンセルされた場合は外に投げる
+                    if (ct.IsCancellationRequested) throw;
+                }
+            }
         }
     }
 
-    // 突入準備まち
-    // シーンまたぎのデータ保存などやることがあれば.
+    // 人数が減るのをじっと待つだけのタスク
+    private async UniTask MonitorPlayerLeft(CancellationToken ct)
+    {
+        var cm = ConnectionManager.Instance;
+        var max = NetworkConfig.MatchingHostPlayerMax;
+
+        // 人数が最大を下回るまで待機
+        await UniTask.WaitUntil(() => cm.ClientPlayerNum.CurrentValue < max, cancellationToken: ct);
+    }
+
+    // サーバー側のゲームシーン突入準備.
     private async UniTask WatingForReady(CancellationToken ct)
     {
-        _stateRP.Value = MatchState.WiatingReady;
-
-        await UniTask.Delay(1000, false, PlayerLoopTiming.Update, ct);
-
-        // 準備完了後はゲームシーンへ遷移.
-        // テストで終了させておく.
-        Stop();
+        // 例：5秒の演出やデータ読み込み待ち
+        await UniTask.Delay(TimeSpan.FromSeconds(100), cancellationToken: ct);
     }
 
     IDisposable _disposable;
-    private void Start()
+    private void SetupEvent()
     {
         _disposable?.Dispose();
         _disposable = ConnectionManager.Instance.ConnectedEvent
@@ -117,14 +170,26 @@ public class MatchingHost : MonoBehaviour
             // クライアントは自分だけ.
             if ( connected )
             {
-                Debug.Log($"clientId:{clientId}がRoomに接続しました");
+                if (NetworkManager.Singleton.LocalClientId == clientId )
+                {
+                    Debug.Log($"自分:{clientId}がRoomに接続しました");
+                }
+                else
+                {
+                    Debug.Log($"clientId:{clientId}がRoomに接続しました");
+                }
             }
             else
             {
-                Debug.Log($"clientId:{clientId}がRoomから切断されました");
+                
                 if ( NetworkManager.Singleton.LocalClientId == clientId )
                 {
+                    Debug.Log($"自分:{clientId}がRoomから切断されました");
                     Stop();  
+                }
+                else
+                {
+                    Debug.Log($"clientId:{clientId}がRoomから切断されました");
                 }
             }
         });
@@ -132,6 +197,8 @@ public class MatchingHost : MonoBehaviour
 
     public void Stop()
     {
+        Debug.Log($"MachingHostを終了します");
+
         _cancelToken?.Cancel();
         _cancelToken?.Dispose();
         _cancelToken = null;
