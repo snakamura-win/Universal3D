@@ -100,3 +100,9 @@ InitTestScene*.unity*
 
 # Scene Template (User specific)
 UserSettings/SceneTemplateSettings.json
+
+# 並び順などローカル環境の差分が高頻度ででるので管理から外す.
+*.slnx
+*.csproj
+*.sln
+*.dotSettings.user
