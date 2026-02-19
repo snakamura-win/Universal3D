@@ -11,10 +11,12 @@ public class MatchingHost : MonoBehaviour
     public enum MatchState
     {
         Idle,           // 待機中（初期状態・キャンセル後）
-        Searching,      // マッチング検索中（「キャンセル」ボタンが出せる）
-        Found,          // マッチング成立（「準備完了」確認などが必要な場合）
-        Connecting,     // サーバー接続・同期中（キャンセル不可な最終フェーズ）
+        Searching,      // Room接続中.
+        Join,           // Roomへ参加.
+        WaitingOtherPlayer,　// 他のプレイヤーまち.
+        WiatingReady,   // ゲーム開始準備.
         Success,        // 完了！ゲームシーンへ遷移
+        Cancel,         // キャンセル.
         Error           // 失敗（エラーメッセージ表示、リトライ待ち）
     }
 
@@ -33,30 +35,72 @@ public class MatchingHost : MonoBehaviour
         _cancelToken = new ();
         var token = _cancelToken.Token;
 
-        _stateRP.Value = MatchState.Searching;
-        Start();
-
-        // 部屋にはいる.
-        var join = await ConnectionManager.Instance.StartQuickMatch(token);
-        if (!join)
+        try
         {
+            _stateRP.Value = MatchState.Searching;
+            Start();
+
+            // 部屋にはいる.
+            // 部屋がない場合はHostとして参加.あればクライアントとして参加.
+            var join = await ConnectionManager.Instance.StartQuickMatch(token);
+            if (!join)
+            {
+                _stateRP.Value = MatchState.Error;
+                Stop();
+                return;
+            }
+            _stateRP.Value = MatchState.Join;
+
+            // 他のプレイヤー接続まち.
+            await WaitingForPlayers(token);
+
+            // ゲーム準備まち.
+            await WatingForReady(token);
+        }
+        catch (OperationCanceledException)
+        {
+            Debug.Log("Matching Canceled.");
+            _stateRP.Value = MatchState.Cancel;
+            Stop();
+        }
+        catch (Exception e)
+        {
+            Debug.LogError($"Matching Error: {e.Message}");
             _stateRP.Value = MatchState.Error;
             Stop();
-            return;
         }
-        _stateRP.Value = MatchState.Connecting;
 
-        WaitingForPlayers(token).Forget();
+        _stateRP.Value = MatchState.Idle;
     }
 
     // プレイヤー人数まち.
     private async UniTask WaitingForPlayers(CancellationToken ct)
     {
-        await UniTask.Yield(ct);
-        _stateRP.Value = MatchState.Success;
+        var nm = NetworkManager.Singleton;
+        var cm = ConnectionManager.Instance;
 
+        await UniTask.Yield(ct);
+        _stateRP.Value = MatchState.WaitingOtherPlayer;
+
+        // プレイヤー人数まちを行う.
+        // ConnectionPlayerNumはサーバー側でインクリメントしてNetworkVariableで同期.
+        while(cm.ConnectionPlayerNum < NetworkConfig.MatchingHostPlayerMax)
+        {
+            await UniTask.Yield(ct);
+        }
+    }
+
+    // 突入準備まち
+    // シーンまたぎのデータ保存などやることがあれば.
+    private async UniTask WatingForReady(CancellationToken ct)
+    {
+        _stateRP.Value = MatchState.WiatingReady;
+
+        await UniTask.Delay(1000, false, PlayerLoopTiming.Update, ct);
+
+        // 準備完了後はゲームシーンへ遷移.
+        // テストで終了させておく.
         Stop();
-        return;
     }
 
     IDisposable _disposable;
@@ -96,7 +140,11 @@ public class MatchingHost : MonoBehaviour
         _disposable = null;
 
         // マッチングの終了.(切断する).
-        ConnectionManager.Instance.Shutdown();
+        var cm = ConnectionManager.Instance;
+        if ( cm != null )
+        {
+            ConnectionManager.Instance.Shutdown();
+        }
        
         _stateRP.Value = MatchState.Idle;
     }

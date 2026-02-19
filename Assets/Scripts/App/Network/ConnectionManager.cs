@@ -26,6 +26,14 @@ public class ConnectionManager : NetworkBehaviour, IManager
 
     private CompositeDisposable _connectedDisposable = new ();
 
+    // 接続中のクライアント人数.
+    private NetworkVariable<int> _clientPlayerNum = new NetworkVariable<int>(
+        0,
+        NetworkVariableReadPermission.Everyone,
+        NetworkVariableWritePermission.Server
+    );
+    public int ConnectionPlayerNum => _clientPlayerNum.Value;
+
     // 同期オブジェクトのためのヒエラルキーRoot.
     [SerializeField]
     private Transform _networkRoot;
@@ -137,28 +145,55 @@ public class ConnectionManager : NetworkBehaviour, IManager
 
     private async UniTask<bool> TryStartClientAsync(CancellationToken ct)
     {
-        var ret = NetworkManager.Singleton.StartClient();
-        if (!ret)
-        {
-            // サーバーへの問い合わせに失敗.
-            NetworkManager.Singleton.Shutdown();
-            return false;
-        }
+        Debug.Log("StartClient: Attempting to connect...");
 
-        var time = 0f;
-        while( time < NetworkConfig.ConnectionTimeout )
+        var nm = NetworkManager.Singleton;
+
+        try
         {
-            if ( NetworkManager.Singleton.IsConnectedClient )
+            // 1. クライアント開始
+            if (!nm.StartClient())
             {
-                return true;
+                Debug.LogError("StartClient: Failed to initiate StartClient");
+                nm.Shutdown();
+                return false;
             }
-            time += Time.realtimeSinceStartup;
-            await UniTask.Yield(PlayerLoopTiming.Update, ct);
+
+            // 2. タイムアウト監視.
+            float time = 0f;
+            while (time < NetworkConfig.ConnectionTimeout)
+            {
+                // 接続成功チェック
+                if (nm.IsConnectedClient)
+                {
+                    Debug.Log("<color=cyan>StartClient: Connected successfully!</color>");
+                    return true;
+                }
+
+                // 次のフレームまで待機
+                await UniTask.Yield(PlayerLoopTiming.Update, ct);
+                time += Time.unscaledDeltaTime;
+            }
+
+            // 3. タイムアウト発生時
+            Debug.LogWarning("StartClient: Connection Timeout");
         }
-
-        // 接続失敗したのでサーバーを閉じておく.
-        NetworkManager.Singleton.Shutdown();
-
+        catch (OperationCanceledException)
+        {
+            Debug.Log("StartClient: Connection task was canceled");
+            // キャンセル時も中途半端な状態を避けるために Shutdown するのが安全
+        }
+        catch (Exception e)
+        {
+            Debug.LogError($"StartClient: Exception occurred: {e.Message}");
+        }
+        
+        // 失敗・タイムアウト・キャンセル時の共通処理
+        if (nm != null)
+        {
+            nm.Shutdown();
+        }
+        
         return false;
     }
     
@@ -189,27 +224,47 @@ public class ConnectionManager : NetworkBehaviour, IManager
 
     private async UniTask<bool> TryStartHostAsync(CancellationToken ct)
     {
-        var ret = NetworkManager.Singleton.StartHost();
-        if (!ret)
+        var nm = NetworkManager.Singleton;
+        try
         {
-            // ホスト起動プロセスに失敗.
-            NetworkManager.Singleton.Shutdown();
-            return false;
-        }
-
-        var time = 0f;
-        while( time < NetworkConfig.ConnectionHostTimeout )
-        {
-            if ( NetworkManager.Singleton.IsListening )
+            var ret = nm.StartHost();
+            if (!ret)
             {
-                return true;
+                Debug.LogError("StartHost: Failed to initiate StartClient");
+                // ホスト起動プロセスに失敗.
+                nm.Shutdown();
+                return false;
             }
-            time += Time.realtimeSinceStartup;
-            await UniTask.Yield(ct);
+
+            var time = 0f;
+            while( time < NetworkConfig.ConnectionHostTimeout )
+            {
+                if ( nm.IsListening )
+                {
+                    return true;
+                }
+                time += Time.realtimeSinceStartup;
+                await UniTask.Yield(ct);
+            }
+
+            // タイムアウト発生時
+            Debug.LogWarning("StartHost: Connection Timeout");
+        }
+        catch (OperationCanceledException)
+        {
+            Debug.Log("StartHost: Connection task was canceled");
+            // キャンセル時も中途半端な状態を避けるために Shutdown するのが安全
+        }
+        catch (Exception e)
+        {
+            Debug.LogError($"StartHost: Exception occurred: {e.Message}");
         }
 
-        // 接続失敗したのでサーバーを閉じておく.
-        NetworkManager.Singleton.Shutdown();
+        // 失敗・タイムアウト・キャンセル時の共通処理
+        if ( nm != null )
+        {
+            nm.Shutdown();
+        }
 
         return false;
     }
@@ -236,10 +291,10 @@ public class ConnectionManager : NetworkBehaviour, IManager
 
     private void SubscribeToNetworkEvents()
     {
-        var networkManager = NetworkManager.Singleton;
-        Debug.Log($"SubscribeToNetworkEvents networkManager:{networkManager}");
+        var nm = NetworkManager.Singleton;
+        Debug.Log($"SubscribeToNetworkEvents networkManager:{nm}");
 
-        if (networkManager == null) return;
+        if (nm == null) return;
 
         _connectedDisposable?.Clear();
 
@@ -256,6 +311,10 @@ public class ConnectionManager : NetworkBehaviour, IManager
             .Subscribe( clientId =>
             {
                 Debug.Log($"Client Connected: {clientId}");
+                if ( IsServer )
+                {
+                    _clientPlayerNum.Value = nm.ConnectedClients.Count; 
+                }
                 _conntected.OnNext((true, clientId));
             })
             .AddTo(_connectedDisposable);
@@ -271,6 +330,10 @@ public class ConnectionManager : NetworkBehaviour, IManager
             .Subscribe( clientId =>
             {
                 Debug.Log($"Client Disconnected: {clientId}");
+                if ( IsServer )
+                {
+                    _clientPlayerNum.Value = nm.ConnectedClients.Count; 
+                }
                 _conntected.OnNext((false, clientId));
             })
             .AddTo(_connectedDisposable);

@@ -5,4 +5,7 @@ public static class NetworkConfig
 
     // ホスト用のタイムアウト秒数
     public const float ConnectionHostTimeout = 2.0f;
+
+    // Host/Clientでのマッチング最大人数.
+    public const int MatchingHostPlayerMax = 2;
 }
