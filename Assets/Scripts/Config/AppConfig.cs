@@ -1,5 +1,3 @@
-using UnityEngine;
-
 public class AppConfig
 {
     public enum CurtainReason

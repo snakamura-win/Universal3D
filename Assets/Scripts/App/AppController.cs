@@ -2,7 +2,6 @@ using UnityEngine;
 using System.Collections.Generic;
 using Cysharp.Threading.Tasks; // 1. UniTaskのネームスペースを追加
 using Unity.Services.Core;
-using Unity.VectorGraphics;
 
 public class AppController : MonoBehaviour
 {
@@ -19,6 +18,9 @@ public class AppController : MonoBehaviour
         // 既存の仕組みがある場合はそのまま呼び出します。
         // UnityThreadGuard.Init(); 
     }
+
+    [SerializeField]
+    private ConnectionManager _connectionManager;
 
     // アプリ終了時かの判定で利用.
     public bool IsAppQuitting { get; private set; }
@@ -44,7 +46,7 @@ public class AppController : MonoBehaviour
 
     private void SetupManagers()
     {
-        Connection = GetComponentInChildren<ConnectionManager>();
+        Connection = _connectionManager;
         if (Connection != null) _managers.Add(Connection);
 
         SceneManager = GetComponentInChildren<AppSceneManager>();

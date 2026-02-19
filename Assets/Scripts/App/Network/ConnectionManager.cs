@@ -21,8 +21,8 @@ public class ConnectionManager : NetworkBehaviour, IManager
     public readonly ReactiveProperty<ConnectionStatus> Status = new(ConnectionStatus.Offline);
 
     // 接続・接続切れのイベント購読
-    private Subject<(bool isConnected, ulong clientId)> _conntected = new Subject<(bool isConnected, ulong clientId)>();
-    public Observable<(bool isConnected, ulong clientId)> ConnectedEvent => _conntected;
+    private Subject<(bool connected,ulong cliendId)> _conntected = new ();
+    public Observable<(bool connected ,ulong clientId)> ConnectedEvent => _conntected;
 
     private CompositeDisposable _connectedDisposable = new ();
 
@@ -79,7 +79,7 @@ public class ConnectionManager : NetworkBehaviour, IManager
             throw; 
         }
 
-        // 3. NGOのイベント購読
+        // 初期化時にNGOのイベント購読登録しておく.
         SubscribeToNetworkEvents();
         
         // Task.CompletedTask の代わりに UniTask.CompletedTask または return だけでOK
@@ -89,8 +89,6 @@ public class ConnectionManager : NetworkBehaviour, IManager
     public void Shutdown()
     {
         Debug.Log("ConnectionManager: Shutting down...");
-        
-        UnsubscribeFromNetworkEvents();
 
         if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening)
         {
@@ -108,14 +106,24 @@ public class ConnectionManager : NetworkBehaviour, IManager
         
         var ct = this.GetCancellationTokenOnDestroy();
 
+        await WaitShutdown(ct);
+
+        var tryClient = await TryStartClientAsync(ct);
         // Clientとして入れる接続があればはいる.
-        if (!TryStartClient())
+        if (tryClient)
         {
+            // Clientとして接続.
+            Debug.Log("Clientとして立ち上げます");
+        }
+        else{
+            await WaitShutdown(ct);
+
+            var tryHost = await TryStartHostAsync(ct);
             // 接続できる部屋がないのでホストとして起動.
-            if (NetworkManager.Singleton.StartHost())
+            if (tryHost)
             {
-                // ゲームへは接続人数が揃うまで待機.
-                await UniTask.Yield();
+                // HostとしてRoom立ち上げて接続.
+                Debug.Log("Hostとして立ち上げます");
             }
             else
             {
@@ -127,9 +135,83 @@ public class ConnectionManager : NetworkBehaviour, IManager
         return true;
     }
 
-    // クライアントとして接続しにいく.
-    bool TryStartClient() {
-        return NetworkManager.Singleton.StartClient(); 
+    private async UniTask<bool> TryStartClientAsync(CancellationToken ct)
+    {
+        var ret = NetworkManager.Singleton.StartClient();
+        if (!ret)
+        {
+            // サーバーへの問い合わせに失敗.
+            NetworkManager.Singleton.Shutdown();
+            return false;
+        }
+
+        var time = 0f;
+        while( time < NetworkConfig.ConnectionTimeout )
+        {
+            if ( NetworkManager.Singleton.IsConnectedClient )
+            {
+                return true;
+            }
+            time += Time.realtimeSinceStartup;
+            await UniTask.Yield(PlayerLoopTiming.Update, ct);
+        }
+
+        // 接続失敗したのでサーバーを閉じておく.
+        NetworkManager.Singleton.Shutdown();
+
+        return false;
+    }
+    
+    // 接続処理のShutdownは即座におわらないのでまってあげる.
+    private async UniTask WaitShutdown(CancellationToken ct)
+    {
+        var nm = NetworkManager.Singleton;
+        Debug.Log($"WaitShutdown Start nm:{nm.IsListening}");
+        var time = 0f;
+        while (nm.IsListening || nm.ShutdownInProgress)
+        {
+            // TimeOutをすぎても状態変わらない場合は処理を戻す.
+            if (time > NetworkConfig.ConnectionTimeout)
+            {
+                Debug.Log($"WaitShutdown break nm:{nm.IsListening}");
+                Debug.LogError("NetworkManager.IsListening が false になりません。強制的に処理を進めます。");
+                break; 
+            }
+
+            time += Time.realtimeSinceStartup;
+            await UniTask.Yield(PlayerLoopTiming.Update, ct);
+        }
+
+        // 解除後も念の為0.5秒まつ.
+        await UniTask.Delay(500, ignoreTimeScale: true, cancellationToken: ct);
+        Debug.Log($"WaitShutdown End nm:{nm.IsListening}");
+    }
+
+    private async UniTask<bool> TryStartHostAsync(CancellationToken ct)
+    {
+        var ret = NetworkManager.Singleton.StartHost();
+        if (!ret)
+        {
+            // ホスト起動プロセスに失敗.
+            NetworkManager.Singleton.Shutdown();
+            return false;
+        }
+
+        var time = 0f;
+        while( time < NetworkConfig.ConnectionHostTimeout )
+        {
+            if ( NetworkManager.Singleton.IsListening )
+            {
+                return true;
+            }
+            time += Time.realtimeSinceStartup;
+            await UniTask.Yield(ct);
+        }
+
+        // 接続失敗したのでサーバーを閉じておく.
+        NetworkManager.Singleton.Shutdown();
+
+        return false;
     }
 
     public override void OnDestroy()
@@ -141,17 +223,35 @@ public class ConnectionManager : NetworkBehaviour, IManager
     }
 
     #region Network Events
+
+    public override void OnNetworkSpawn()
+    {
+        Status.Value = ConnectionStatus.Online;
+    }
+
+    public override void OnNetworkDespawn()
+    {
+        Status.Value = ConnectionStatus.Offline;
+    }
+
     private void SubscribeToNetworkEvents()
     {
         var networkManager = NetworkManager.Singleton;
+        Debug.Log($"SubscribeToNetworkEvents networkManager:{networkManager}");
+
         if (networkManager == null) return;
 
         _connectedDisposable?.Clear();
 
+        Debug.Log("SubscribeToNetworkEvents");
+
         // 接続イベントを購読.
         Observable.FromEvent<ulong>(
              h => NetworkManager.Singleton.OnClientConnectedCallback += h,
-             h => NetworkManager.Singleton.OnClientConnectedCallback -= h
+             h => {
+                var nm = NetworkManager.Singleton;
+                if (nm!=null) nm.OnClientConnectedCallback -= h;
+             }
             )
             .Subscribe( clientId =>
             {
@@ -163,7 +263,10 @@ public class ConnectionManager : NetworkBehaviour, IManager
         // 切断イベントを購読.
         Observable.FromEvent<ulong>(
              h => NetworkManager.Singleton.OnClientDisconnectCallback += h,
-             h => NetworkManager.Singleton.OnClientDisconnectCallback -= h
+             h => {
+                var nm = NetworkManager.Singleton;
+                if (nm!=null) nm.OnClientConnectedCallback -= h;
+             }
             )
             .Subscribe( clientId =>
             {
@@ -171,11 +274,6 @@ public class ConnectionManager : NetworkBehaviour, IManager
                 _conntected.OnNext((false, clientId));
             })
             .AddTo(_connectedDisposable);
-    }
-
-    private void UnsubscribeFromNetworkEvents()
-    {
-        _connectedDisposable?.Clear();
     }
 
     #endregion

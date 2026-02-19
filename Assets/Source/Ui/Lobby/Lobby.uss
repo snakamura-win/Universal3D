@@ -1,1 +1,12 @@
-VisualElement {}
+VisualElement {
+}
+
+.menuButton {
+    scale: 1 1;
+}
+
+.menuButton:hover {
+    scale: 1.2 1.2;
+    transition-property: scale;
+    transition-duration: 0.2s;
+}

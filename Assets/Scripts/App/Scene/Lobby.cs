@@ -1,6 +1,8 @@
 using Cysharp.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.UIElements;
+using R3;
+using System;
 
 public class Lobby : MonoBehaviour
 {
@@ -33,6 +35,8 @@ public class Lobby : MonoBehaviour
         };
     }
     
+    private IDisposable _disposable;
+
     private bool StartMatching()
     {
         if (_matchingHost!=null)
@@ -42,19 +46,50 @@ public class Lobby : MonoBehaviour
             return false;
         }
 
-        // マッチング処理開始.
         _matchingHost = GetComponent<MatchingHost>();
-        _matchingHost.StartMatching();
+
+        // マッチング処理のステートを購読.
+        _disposable = _matchingHost.StateRP
+        .Skip(1)
+        .Subscribe(state => 
+        {
+            Debug.Log($"現在のステートは: {state}");
+
+            if (state == MatchingHost.MatchState.Idle)
+            {
+                Stop();
+            }
+        }).AddTo(this);
+
+        // マッチング処理開始.
+        _matchingHost.StartMatching().Forget();
 
         return true;
     }
 
-    private void Oestroy()
+    private void Stop()
     {
-        if (_matchingHost!=null)
+        // 購読を破棄.
+        _disposable?.Dispose();
+        _disposable = null;
+
+        // 接続処理を停止.
+        _matchingHost?.Stop();
+        _matchingHost = null;
+
+        // Matchingボタンをアクティブ.
+        if (!AppController.Instance.IsAppQuitting)
         {
-            _matchingHost.Stop();
-            _matchingHost = null;
-        }        
+            var uiDocument = GetComponent<UIDocument>();
+            var _root = uiDocument?.rootVisualElement;
+            var startButton = _root?.Q<Button>("Button-StartMatching");
+            startButton?.SetEnabled(true);
+        }
+
+    }
+
+    private void OnDestroy()
+    {
+        Stop();
     }
 }
