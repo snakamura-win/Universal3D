@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ui:UXML
+    xmlns:ui="UnityEngine.UIElements">
+
+    <ui:Style src="MOBA_UI.uss" />
+
+    <ui:VisualElement name="Root" class="root">
+
+        <!-- 全画面キャンバス -->
+        <ui:VisualElement name="CanvasRoot" class="canvas-root">
+
+            <!-- ================= TOP BAR ================= -->
+            <ui:VisualElement class="top-bar">
+
+                <ui:VisualElement class="player-info">
+                    <ui:VisualElement class="portrait"/>
+                    <ui:Label text="12 / 4 / 8" class="kda"/>
+                    <ui:Label text="14,750 G" class="gold"/>
+                </ui:VisualElement>
+
+                <ui:VisualElement class="score-area">
+                    <ui:Label text="24 VS 18" class="score"/>
+                    <ui:Label text="18:32" class="time"/>
+                </ui:VisualElement>
+
+                <ui:VisualElement class="right-menu">
+                    <ui:Label text="3 / 1 / 35"/>
+                    <ui:Button text="MENU" class="menu-button"/>
+                </ui:VisualElement>
+
+            </ui:VisualElement>
+
+            <!-- ================= SHOP ================= -->
+            <ui:VisualElement class="shop-panel">
+                <ui:Button text="SHOP" class="primary-button"/>
+                <ui:Label text="2,450 G" class="gold"/>
+                <ui:Button text="Recall" class="secondary-button"/>
+                <ui:Button text="Regenerate" class="secondary-button"/>
+            </ui:VisualElement>
+
+            <!-- ================= SKILL BAR ================= -->
+            <ui:VisualElement class="skill-bar">
+                <ui:Button text="Q" class="skill-button"/>
+                <ui:Button text="W" class="skill-button"/>
+                <ui:Button text="E" class="skill-button"/>
+                <ui:Button text="R" class="ultimate-button"/>
+            </ui:VisualElement>
+
+            <!-- ================= ITEM BAR ================= -->
+            <ui:VisualElement class="item-bar">
+                <ui:Button text="1" class="item-button"/>
+                <ui:Button text="2" class="item-button"/>
+                <ui:Button text="3" class="item-button"/>
+                <ui:Button text="4" class="item-button"/>
+                <ui:Button text="5" class="item-button"/>
+                <ui:Button text="6" class="item-button"/>
+            </ui:VisualElement>
+
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

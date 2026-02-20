@@ -1,0 +1,140 @@
+.root {
+    flex-grow: 1;
+    /*background-color: black;*/
+}
+
+.canvas-root {
+    width: 100%;
+    height: 100%;
+    position: relative;
+    color: white;
+}
+
+/* ================= TOP BAR ================= */
+
+.top-bar {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 110px;
+
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+
+    padding-left: 40px;
+    padding-right: 40px;
+
+    background-color: rgba(20,20,20,0.9);
+    border-bottom-width: 2px;
+    border-bottom-color: #9c7b2f;
+}
+
+.player-info,
+.right-menu {
+    flex-direction: row;
+    align-items: center;
+    gap: 16px;
+}
+
+.portrait {
+    width: 72px;
+    height: 72px;
+    background-color: #222;
+    border-width: 2px;
+    border-color: #9c7b2f;
+}
+
+.score-area {
+    flex-direction: column;
+    align-items: center;
+}
+
+.score {
+    font-size: 28px;
+    unity-font-style: bold;
+}
+
+.time {
+    font-size: 14px;
+    color: #bbbbbb;
+}
+
+.gold {
+    color: #f2c94c;
+}
+
+.menu-button {
+    border-width: 2px;
+    border-color: #9c7b2f;
+}
+
+/* ================= SHOP ================= */
+
+.shop-panel {
+    position: absolute;
+    left: 40px;
+    bottom: 200px;
+
+    width: 240px;
+    padding: 16px;
+
+    flex-direction: column;
+    gap: 10px;
+
+    background-color: rgba(25,25,25,0.9);
+    border-width: 2px;
+    border-color: #9c7b2f;
+}
+
+/* ================= SKILL BAR ================= */
+
+.skill-bar {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 60px;
+
+    flex-direction: row;
+    justify-content: center;
+    gap: 20px;
+}
+
+.skill-button {
+    width: 90px;
+    height: 90px;
+
+    background-color: #2b2b2b;
+    border-width: 2px;
+    border-color: #555;
+}
+
+.ultimate-button {
+    width: 120px;
+    height: 120px;
+
+    background-color: #3a1f1f;
+    border-width: 3px;
+    border-color: #c0392b;
+}
+
+/* ================= ITEM BAR ================= */
+
+.item-bar {
+    position: absolute;
+    right: 40px;
+    bottom: 60px;
+
+    flex-direction: row;
+    gap: 14px;
+}
+
+.item-button {
+    width: 80px;
+    height: 80px;
+
+    background-color: #1f1f1f;
+    border-width: 2px;
+    border-color: #444;
+}

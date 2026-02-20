@@ -1,6 +1,6 @@
 using System;
 using System.Threading;
-using Cysharp.Threading.Tasks; // 1. UniTaskの追加
+using Cysharp.Threading.Tasks;
 using R3;
 using Unity.Netcode;
 using Unity.Services.Authentication;
@@ -12,6 +12,7 @@ public class ConnectionManager : NetworkBehaviour, IManager
     {
         Offline,    // ネットワーク開始前
         Connecting, // 接続試行中
+        SceneTransition, // ネットワークシーン遷移中.
         Online      // 接続完了・同期中
     }
 
@@ -21,11 +22,10 @@ public class ConnectionManager : NetworkBehaviour, IManager
     private readonly ReactiveProperty<ConnectionStatus> StatusRP = new(ConnectionStatus.Offline);
     public Observable<ConnectionStatus> Status => StatusRP;
 
-    // 接続・接続切れのイベント購読
+    private CompositeDisposable _connectedDisposable = new ();
+    // 接続・接続切れの購読
     private Subject<(bool connected,ulong cliendId)> _conntected = new ();
     public Observable<(bool connected ,ulong clientId)> ConnectedEvent => _conntected;
-
-    private CompositeDisposable _connectedDisposable = new ();
 
     // 接続中のクライアント人数.
     private NetworkVariable<int> _clientPlayerNum = new NetworkVariable<int>(
@@ -93,12 +93,48 @@ public class ConnectionManager : NetworkBehaviour, IManager
         await UniTask.CompletedTask; 
     }
 
+    public async UniTask<bool> LoadScene(string sceneName, UnityEngine.SceneManagement.LoadSceneMode loadSceneMode = UnityEngine.SceneManagement.LoadSceneMode.Single)
+    {
+        var nm = NetworkManager.Singleton;
+        if (nm!=null && nm.IsServer)
+        {
+            try
+            {
+                Debug.Log($"ConnectionManager.LoadScene:{sceneName}");
+                // サーバー側でロードシーンを行い,Network経由で各クライアントもシーン遷移へ.
+                // 今いるシーンは自動で破棄されるので注意.
+                var status = nm.SceneManager.LoadScene(sceneName, loadSceneMode);
+                Debug.Log($"ConnectionManager.LoadScene:{sceneName} status:{status}");
+                if ( status != SceneEventProgressStatus.Started)
+                {
+                    Debug.LogError($"LoadScene Error status:{status} sceneName:{sceneName}");
+
+                    // statusをみてリトライ処理もかくこと.
+                    await UniTask.Yield();
+                    return false;
+                }
+            }
+            catch(Exception e)
+            {
+                Debug.LogError($"LoadScene ExceptionError e:{e.Message} sceneName:{sceneName}");
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     public void Shutdown()
     {
         if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening)
         {
             Debug.Log("ConnectionManager: Shutting down...");
-            NetworkManager.Singleton.Shutdown();
+    
+            // Ngoによるシーン遷移時はShutdownは呼ばないで接続維持.
+            if (StatusRP.Value != ConnectionStatus.SceneTransition)
+            {
+                NetworkManager.Singleton.Shutdown();
+            }
         }
     }
 
@@ -193,16 +229,24 @@ public class ConnectionManager : NetworkBehaviour, IManager
     }
     
     // 接続処理のShutdownは即座におわらないのでまってあげる.
-    private async UniTask WaitShutdown(CancellationToken ct)
+    // この処理の中ではShutdownは呼ばないので注意.
+    private async UniTask<bool> WaitShutdown(CancellationToken ct)
     {
         var nm = NetworkManager.Singleton;
+        
+        if (!(nm.IsListening || nm.ShutdownInProgress))
+        {
+            // すでにShutdown済み.
+            return true;
+        }
+
         var time = 0f;
+        // 接続解除まち.
         while (nm.IsListening || nm.ShutdownInProgress)
         {
             // TimeOutをすぎても状態変わらない場合は処理を戻す.
-            if (time > NetworkConfig.ConnectionTimeout)
+            if (time > NetworkConfig.ShutdonwTimeout)
             {
-                Debug.LogError("NetworkManager.IsListening が false になりません。強制的に処理を進めます。");
                 break; 
             }
 
@@ -210,8 +254,16 @@ public class ConnectionManager : NetworkBehaviour, IManager
             await UniTask.Yield(PlayerLoopTiming.Update, ct);
         }
 
-        // 解除後も念の為0.5秒まつ.
+        // 解除後も一定時間だけ待つ.
         await UniTask.Delay(500, ignoreTimeScale: true, cancellationToken: ct);
+
+        if (nm.IsListening || nm.ShutdownInProgress)
+        {
+            Debug.LogError("Shutdownタイムアウトエラー");
+            return false;
+        }
+
+        return true;
     }
 
     private async UniTask<bool> TryStartHostAsync(CancellationToken ct)
@@ -293,11 +345,9 @@ public class ConnectionManager : NetworkBehaviour, IManager
 
     private void SubscribeToNetworkEvents()
     {
-        var nm = NetworkManager.Singleton;
-
-        if (nm == null) return;
-
+        if (NetworkManager.Singleton == null) return;
         _connectedDisposable?.Clear();
+
         // 接続イベントを購読.
         Observable.FromEvent<ulong>(
              h => NetworkManager.Singleton.OnClientConnectedCallback += h,
@@ -306,48 +356,78 @@ public class ConnectionManager : NetworkBehaviour, IManager
                 if (nm!=null) nm.OnClientConnectedCallback -= h;
              }
             )
+            .Where( (_) => NetworkManager.Singleton != null )
             .Subscribe( clientId =>
             {
                 Debug.Log($"Client Connected: {clientId}");
                 if ( IsServer )
                 {
-                    _clientPlayerNum.Value = nm.ConnectedClients.Count; 
+                    _clientPlayerNum.Value = NetworkManager.ConnectedClients.Count; 
                 }
                 _conntected.OnNext((true, clientId));
             })
             .AddTo(_connectedDisposable);
 
         // 切断イベントを購読.
-        Observable.FromEvent<ulong>(
+        Observable
+            .FromEvent<ulong>(
              h => NetworkManager.Singleton.OnClientDisconnectCallback += h,
              h => {
                 var nm = NetworkManager.Singleton;
                 if (nm!=null) nm.OnClientConnectedCallback -= h;
              }
             )
+            .Where( (_) => NetworkManager.Singleton != null )
             .Subscribe( clientId =>
             {
                 Debug.Log($"Client Disconnected: {clientId}");
                 if ( IsServer )
                 {
-                    _clientPlayerNum.Value = nm.ConnectedClients.Count; 
+                    _clientPlayerNum.Value = NetworkManager.Singleton.ConnectedClients.Count; 
                 }
-                else if (NetworkManager.Singleton!=null && clientId == NetworkManager.Singleton.LocalClientId)
+                else if (clientId == NetworkManager.Singleton.LocalClientId)
                 {
                     // 自身が回線から切断されたので状態を通知しておく.
                     _clientPlayerNumRP.Value = 0;
+                    StatusRP.Value = ConnectionStatus.Offline;
+                    Debug.LogError($"切断理由: {NetworkManager.Singleton.DisconnectReason}");
                 }
                 _conntected.OnNext((false, clientId));
             })
             .AddTo(_connectedDisposable);
 
+        // SceneEventの購読.
+        NetworkManager.Singleton.SceneManager.OnSceneEvent += OnSceneEvent;
         // NetworkVariableを購読.
         _clientPlayerNum.OnValueChanged += OnPlayerNumValueChanged;
+    }
+
+    private void OnSceneEvent(SceneEvent sceneEvent)
+    {
+        switch (sceneEvent.SceneEventType)
+        {
+            case SceneEventType.Load:
+            case SceneEventType.Unload:
+                // 1. 遷移が始まったので「守護者チケット」を確保
+                Debug.Log($"[Guard] 遷移開始: {sceneEvent.SceneName}");
+                StatusRP.Value = ConnectionStatus.SceneTransition;
+                break;
+
+            case SceneEventType.LoadEventCompleted:
+                // 2. 全員の同期が終わったので「守護者チケット」を解放
+                // ここでカウンタが1→0になれば、新シーンで誰もチケットを拾わなかった＝切断
+                Debug.Log($"[Guard] 遷移完了: {sceneEvent.SceneName}");
+                StatusRP.Value = ConnectionStatus.Online;
+                break;
+        }
     }
 
     private void UnsubscribeFromNetworkEvents()
     {
         _connectedDisposable.Clear();
+
+        // SceneEventの購読停止.
+        NetworkManager.Singleton.SceneManager.OnSceneEvent -= OnSceneEvent;
 
         // NetworkVariableの購読停止.
         _clientPlayerNum.OnValueChanged -= OnPlayerNumValueChanged;

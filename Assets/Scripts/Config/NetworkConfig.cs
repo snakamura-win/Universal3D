@@ -8,4 +8,7 @@ public static class NetworkConfig
 
     // Host/Clientでのマッチング最大人数.
     public const int MatchingHostPlayerMax = 2;
+
+    // Shutdown処理のタイムアウト秒数_
+    public const float ShutdonwTimeout = 2.0f;
 }

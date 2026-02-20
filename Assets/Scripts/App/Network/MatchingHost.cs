@@ -57,7 +57,7 @@ public class MatchingHost : MonoBehaviour
             // 他のプレイヤー接続まち.
             await WaitingForPlayers(token);
 
-
+            await StartGame(token);
         }
         catch (OperationCanceledException)
         {
@@ -153,8 +153,32 @@ public class MatchingHost : MonoBehaviour
     private async UniTask WatingForReady(CancellationToken ct)
     {
         // 例：5秒の演出やデータ読み込み待ち
-        await UniTask.Delay(TimeSpan.FromSeconds(100), cancellationToken: ct);
+        await UniTask.Delay(TimeSpan.FromSeconds(5), cancellationToken: ct);
     }
+
+    // プレイヤー人数まち.
+    private async UniTask StartGame(CancellationToken ct)
+    {
+        await UniTask.Yield();
+
+        _stateRP.Value = MatchState.Success;
+        var cm = ConnectionManager.Instance;
+        if ( cm!=null)
+        {
+            if(cm.IsServer)
+            {
+                // サーバー側でシーン遷移させる.
+                await cm.LoadScene("scenes/game", UnityEngine.SceneManagement.LoadSceneMode.Single);
+            }
+            else
+            {
+                // サーバー側のロードシーンを待つ.
+                // シーンロード時にトークンがキャンセルされるのでそちらで終了.
+                await UniTask.Delay(TimeSpan.FromSeconds(5), cancellationToken: ct);
+            }
+        }
+    }
+
 
     IDisposable _disposable;
     private void SetupEvent()
