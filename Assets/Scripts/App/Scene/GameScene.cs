@@ -2,13 +2,18 @@ using UnityEngine;
 
 public class GameScene : MonoBehaviour
 {
-    // Start is called once before the first execution of Update after the MonoBehaviour is created
-    void Start()
+    [SerializeField]
+    private GameNetworkController _networkController;
+    void Awake()
     {
-        
+        Debug.Log("GameScene Awake");
     }
 
-    // Update is called once per frame
+    void Start()
+    {
+        Debug.Log("GameScene Start");
+    }
+
     void Update()
     {
         

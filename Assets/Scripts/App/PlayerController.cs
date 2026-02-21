@@ -62,23 +62,24 @@ public class PlayerController : MonoBehaviour
     {
         if (!moving || pathCorners == null || currentCorner >= pathCorners.Length) return;
 
+        var networkPlayerTransform = _networkPlayer.transform;
         Vector3 targetPos = pathCorners[currentCorner];
         // y座標は変えない
-        targetPos.y = transform.position.y;
-        Vector3 moveDir = targetPos - transform.position;
+        targetPos.y = networkPlayerTransform.position.y;
+        Vector3 moveDir = targetPos - networkPlayerTransform.position;
         float distanceThisFrame = moveSpeed * Time.deltaTime;
 
         if (moveDir.magnitude <= distanceThisFrame)
         {
-            transform.position = targetPos;
+            networkPlayerTransform.position = targetPos;
             currentCorner++;
             if (currentCorner >= pathCorners.Length)
                 moving = false;
         }
         else
         {
-            transform.position += moveDir.normalized * distanceThisFrame;
-            transform.forward = moveDir.normalized;
+            networkPlayerTransform.position += moveDir.normalized * distanceThisFrame;
+            networkPlayerTransform.forward = moveDir.normalized;
         }     
     }
 

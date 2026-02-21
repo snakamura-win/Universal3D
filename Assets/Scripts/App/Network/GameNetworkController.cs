@@ -1,16 +1,151 @@
+using Unity.Netcode;
 using UnityEngine;
+using R3;
+using Cysharp.Threading.Tasks;
+using System.Collections.Generic;
 
-public class GameNetworkManaer : MonoBehaviour
+public class GameNetworkController : NetworkBehaviour
 {
-    // Start is called once before the first execution of Update after the MonoBehaviour is created
-    void Start()
+    [SerializeField]
+    private GameObject playerPrefab;
+
+    private CompositeDisposable _conpositeDisposables;
+
+    // 各ClientIdのロード完了状態を管理
+    private readonly Dictionary<ulong, bool> _clientReadyStatus = new Dictionary<ulong, bool>();
+
+    void Awake()
     {
-        
+        Debug.Log("GameNetworkController Awake");
     }
 
-    // Update is called once per frame
-    void Update()
+    public override void OnNetworkSpawn()
     {
-        
+        Debug.Log("GameNetworkController OnNetworkSpawn");
+        SubscribeToNetworkEvents();
     }
+
+    public override void OnNetworkDespawn()
+    {
+        Debug.Log("GameNetworkController OnNetworkDespawn");
+        UnSubscribeToNetworkEvents();
+    }
+
+    private void SubscribeToNetworkEvents()
+    {
+        Debug.Log("SubscribeToNetworkEvents");
+        _conpositeDisposables?.Dispose();
+        _conpositeDisposables = null;
+        _conpositeDisposables = new CompositeDisposable();
+        ConnectionManager.Instance.SceneEvent.Subscribe( (SceneEvent) =>
+        {
+            OnSceneEvent(SceneEvent);
+        })
+        .AddTo(_conpositeDisposables);
+    }
+
+    private void UnSubscribeToNetworkEvents()
+    {
+        _conpositeDisposables?.Dispose();
+        _conpositeDisposables = null;
+    }
+
+    private void OnSceneEvent(SceneEvent sceneEvent)
+    {
+        if ( sceneEvent.SceneEventType == SceneEventType.LoadEventCompleted )
+        {
+            if ( IsServer )
+            {
+                Debug.Log("CreatePlayers");
+                // プレイヤー生成を開始.
+                CreatePlayers().Forget();
+            }
+        };
+    }
+
+    private async UniTask CreatePlayers()
+    {
+        if(!IsServer) return;
+
+        // まずはPlayerPrefabをロードを各クライアントに要求.
+        _clientReadyStatus.Clear();
+
+        Debug.Log("CreatePlayers IsServer");
+        LoadPlayerPrefabRpc();
+
+        float time = 0f;
+
+        // 全員の準備完了を待機
+        while (true)
+        {
+            bool allReady = true;
+            foreach (var id in NetworkManager.Singleton.ConnectedClientsIds)
+            {
+                if (!_clientReadyStatus.TryGetValue(id, out bool ready) || !ready)
+                {
+                    allReady = false;
+                    break;
+                }
+            }
+
+            if (allReady)
+            {
+                Debug.Log($"CreatePlayers allReady");
+                break;   
+            }
+            if (time > 30f)
+            {
+                Debug.LogError("CreatePlayers Timeout");
+                // 準備エラーなので切断処理へ移行を検討する.
+                return;
+            }
+
+            time = Time.unscaledDeltaTime;
+            await UniTask.Yield();
+        }
+
+        // PlayerのSpawn処理へ.
+        foreach( var id in NetworkManager.ConnectedClientsIds)
+        {
+            ExecuteSpawn(id, "");
+        }
+    }
+
+    private void ExecuteSpawn(ulong clientId, string assetName)
+    {
+        Debug.Log($"ExecuteSpawn clientId:{clientId}");
+
+        GameObject prefab = playerPrefab;
+        GameObject instance = Instantiate(prefab, this.transform);
+
+        var netObj = instance.GetComponent<NetworkObject>();
+        
+        // PlayerObject として Spawn
+        netObj.SpawnAsPlayerObject(clientId);
+    }
+
+    // PlayerPrefabのロード要求.
+    [Rpc(SendTo.ClientsAndHost, Delivery = RpcDelivery.Reliable)]
+    private void LoadPlayerPrefabRpc(RpcParams rpcParams = default)
+    {
+        Debug.Log($"LoadPlayerPrefabRpc clientId:{OwnerClientId}");
+        GameObject prefab = playerPrefab;
+        
+        // NetworkManagerのPrefabリストに登録しておく必要あり.
+        if (!NetworkManager.Singleton.NetworkConfig.Prefabs.Contains(prefab))
+        {
+            NetworkManager.Singleton.AddNetworkPrefab(prefab);
+        }
+        
+        LoadedPlayerPrefabRpc();
+    }
+
+    // PlayerPrefabのロード完了通知.
+    [Rpc(SendTo.Server, Delivery = RpcDelivery.Reliable)]
+    private void LoadedPlayerPrefabRpc(RpcParams rpcParams = default)
+    {
+        Debug.Log($"LoadPlayerPrefabRpc IsServer:{IsServer} id:{rpcParams.Receive.SenderClientId}");
+        _clientReadyStatus[rpcParams.Receive.SenderClientId] = true;
+    }
+
 }

@@ -23,9 +23,13 @@ public class ConnectionManager : NetworkBehaviour, IManager
     public Observable<ConnectionStatus> Status => StatusRP;
 
     private CompositeDisposable _connectedDisposable = new ();
-    // 接続・接続切れの購読
-    private Subject<(bool connected,ulong cliendId)> _conntected = new ();
-    public Observable<(bool connected ,ulong clientId)> ConnectedEvent => _conntected;
+    // 接続・切断の購読
+    private Subject<(bool connected,ulong cliendId)> _connected = new ();
+    public Observable<(bool connected ,ulong clientId)> ConnectedEvent => _connected;
+
+    // SceneEventの購読.
+    private Subject<SceneEvent> _sceneEvent = new ();
+    public Observable<SceneEvent> SceneEvent => _sceneEvent;
 
     // 接続中のクライアント人数.
     private NetworkVariable<int> _clientPlayerNum = new NetworkVariable<int>(
@@ -35,11 +39,6 @@ public class ConnectionManager : NetworkBehaviour, IManager
     );
     private readonly ReactiveProperty<int> _clientPlayerNumRP = new (0);
     public ReadOnlyReactiveProperty<int> ClientPlayerNum => _clientPlayerNumRP;
-
-    // 同期オブジェクトのためのヒエラルキーRoot.
-    [SerializeField]
-    private Transform _networkRoot;
-    public Transform NetworkTransform { get; private set;}
 
     private void Awake()
     {
@@ -318,6 +317,13 @@ public class ConnectionManager : NetworkBehaviour, IManager
 
         _connectedDisposable?.Dispose();
         _connectedDisposable = null;
+
+        _connected.Dispose();
+        _connected = null;
+
+        _sceneEvent.Dispose();
+        _sceneEvent = null;
+
     }
 
     #region Network Events
@@ -364,7 +370,7 @@ public class ConnectionManager : NetworkBehaviour, IManager
                 {
                     _clientPlayerNum.Value = NetworkManager.ConnectedClients.Count; 
                 }
-                _conntected.OnNext((true, clientId));
+                _connected.OnNext((true, clientId));
             })
             .AddTo(_connectedDisposable);
 
@@ -390,9 +396,9 @@ public class ConnectionManager : NetworkBehaviour, IManager
                     // 自身が回線から切断されたので状態を通知しておく.
                     _clientPlayerNumRP.Value = 0;
                     StatusRP.Value = ConnectionStatus.Offline;
-                    Debug.LogError($"切断理由: {NetworkManager.Singleton.DisconnectReason}");
+                    Debug.Log($"切断理由: {NetworkManager.Singleton.DisconnectReason}");
                 }
-                _conntected.OnNext((false, clientId));
+                _connected.OnNext((false, clientId));
             })
             .AddTo(_connectedDisposable);
 
@@ -420,6 +426,9 @@ public class ConnectionManager : NetworkBehaviour, IManager
                 StatusRP.Value = ConnectionStatus.Online;
                 break;
         }
+
+        // 購読者に通知.
+        _sceneEvent.OnNext(sceneEvent);
     }
 
     private void UnsubscribeFromNetworkEvents()

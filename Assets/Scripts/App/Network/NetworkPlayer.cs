@@ -1,6 +1,6 @@
+using System.Diagnostics;
 using Unity.Netcode;
 using UnityEngine;
-using UnityEngine.InputSystem;
 
 namespace App
 {
@@ -23,7 +23,7 @@ namespace App
                 ReqestPlayerFirstPositionRpc();
             }
             
-            Debug.Log($"OnNetworkSpawn IsServer:{IsServer} IsClient:{IsClient} IsOwner:{IsOwner} ClientId:{this.OwnerClientId}");
+            UnityEngine.Debug.Log($"OnNetworkSpawn IsServer:{IsServer} IsClient:{IsClient} IsOwner:{IsOwner} ClientId:{this.OwnerClientId}");
         }
 
         public override void OnNetworkDespawn()
@@ -33,7 +33,6 @@ namespace App
 
         private void Update()
         {
-            timer += Time.deltaTime;
 
             _gamePlayer.UpdatePlayer();
 
@@ -45,9 +44,11 @@ namespace App
         {
             if (IsServer)
             {
+                timer += Time.unscaledDeltaTime;
                 if (timer >= tickInterval)
                 {
                     timer = 0f;
+                    UnityEngine.Debug.Log($"SyncServerPos clientId:{this.OwnerClientId}");
                     SyncPlayerPositionRpc(transform.position);
                 }
             }
@@ -57,6 +58,7 @@ namespace App
         {
             if ( IsClient )
             {
+                UnityEngine.Debug.Log($"SyncPlayerMoveTaregt clientId:{this.OwnerClientId}");
                 SyncPlayerMoveTargetRpc(targetPos);
             }
         }
@@ -89,6 +91,7 @@ namespace App
         private void SyncPlayerPositionRpc(Vector3 pos)
         {
             // いったん補完なしで
+            UnityEngine.Debug.Log($"SyncPlayerPositionRpc ownerId:{this.OwnerClientId} pos:{pos}");
             transform.position = pos;
         }
     }
