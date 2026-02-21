@@ -28,7 +28,7 @@ Transform:
   m_GameObject: {fileID: 1859881626936868412}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 33.37698, y: 0, z: -36.8894}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -73,6 +73,10 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: '::'
   ShowTopMostFoldoutHeaderGroup: 1
+  moveSpeed: 5
+  rotationSpeed: 15
+  stopDistance: 0.1
+  interpolationTime: 0.08
 --- !u!114 &279103617359137061
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -115,6 +119,7 @@ GameObject:
   - component: {fileID: 8199477705254753561}
   - component: {fileID: 6360959084512109598}
   - component: {fileID: 5037209254571614104}
+  - component: {fileID: 1440690191400478587}
   m_Layer: 0
   m_Name: Capsule
   m_TagString: Untagged
@@ -131,7 +136,7 @@ Transform:
   m_GameObject: {fileID: 8476221455183165806}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: 0, y: 1, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -217,3 +222,15 @@ CapsuleCollider:
   m_Height: 2
   m_Direction: 1
   m_Center: {x: 0, y: 0, z: 0}
+--- !u!114 &1440690191400478587
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8476221455183165806}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 170b94c4ed5dabe49beb8766486ce444, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: '::'

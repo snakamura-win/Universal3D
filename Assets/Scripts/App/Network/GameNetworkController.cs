@@ -3,6 +3,7 @@ using UnityEngine;
 using R3;
 using Cysharp.Threading.Tasks;
 using System.Collections.Generic;
+using UnityEngine.AI;
 
 public class GameNetworkController : NetworkBehaviour
 {
@@ -115,8 +116,18 @@ public class GameNetworkController : NetworkBehaviour
     {
         Debug.Log($"ExecuteSpawn clientId:{clientId}");
 
+        // 1. 生成したいおおよその位置（例：スポーンポイントの座標など）
+        Vector3 targetPosition = this.transform.position; 
+        
+        // 2. NavMesh上の正しい位置を検索
+        // 第2引数(out hit): 結果を受け取る、第3引数(1.0f): 検索範囲の半径
+        if (NavMesh.SamplePosition(targetPosition, out NavMeshHit hit, 2.0f, NavMesh.AllAreas))
+        {
+            targetPosition = hit.position;
+        }
+
         GameObject prefab = playerPrefab;
-        GameObject instance = Instantiate(prefab, this.transform);
+        GameObject instance = Instantiate(prefab, targetPosition, Quaternion.identity);
 
         var netObj = instance.GetComponent<NetworkObject>();
         

@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Cysharp.Threading.Tasks;
 using R3;
+using Unity.Cinemachine;
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.AI;
@@ -20,7 +21,6 @@ public struct CharacterState : INetworkSerializable
         serializer.SerializeValue(ref IsMoving);
     }
 }
-
 [RequireComponent(typeof(PlayerInput))] // Input Systemのコンポーネントを必須に
 public class NetworkPlayerTest : NetworkBehaviour
 {
@@ -81,9 +81,42 @@ public class NetworkPlayerTest : NetworkBehaviour
             .AddTo(_disposables);
         }
 
+        if (IsOwner)
+        {
+            // 1. シーン内の CinemachineCamera を探す
+            var vcam = GameObject.FindAnyObjectByType<CinemachineCamera>();
+
+            if (vcam != null)
+            {
+                // 2. 自分の Transform を追跡対象に設定
+                // v3 では Target.TrackingTarget を使います
+                vcam.Target.TrackingTarget = this.transform;
+                
+                // もし Rotation Control を使っていて、自分を常に向いてほしい場合はこちらも設定
+                // vcam.Target.LookAtTarget = this.transform; 
+
+                Debug.Log($"[Camera] {gameObject.name} をカメラターゲットに設定しました。");
+            }
+            else
+            {
+                Debug.LogWarning("[Camera] シーン内に CinemachineCamera が見つかりませんでした。");
+            }
+        }
+
         // 初期値の適用
         _lastServerPos = transform.position;
         _currentTargetPos = transform.position;
+        
+        // 見た目の初期化_
+        var colorChanger = GetComponentInChildren<MaterialColorChanger>();
+        if ( IsOwner )
+        {
+            colorChanger.ChangeColor( Color.blue, true);
+        }
+        else
+        {
+            colorChanger.ChangeColor( Color.gray, true);
+        }
     }
 
     public override void OnNetworkDespawn()

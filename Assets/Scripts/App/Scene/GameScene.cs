@@ -2,8 +2,6 @@ using UnityEngine;
 
 public class GameScene : MonoBehaviour
 {
-    [SerializeField]
-    private GameNetworkController _networkController;
     void Awake()
     {
         Debug.Log("GameScene Awake");
