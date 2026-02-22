@@ -116,8 +116,15 @@ public class GameNetworkController : NetworkBehaviour
     {
         Debug.Log($"ExecuteSpawn clientId:{clientId}");
 
-        // 1. 生成したいおおよその位置（例：スポーンポイントの座標など）
-        Vector3 targetPosition = this.transform.position; 
+        // まだチーム分けないので仮の初期位置割当.
+        var teamNo = (int)clientId % 2;
+        var spawnPoint = transform;
+        var gController = GameController.Instance;
+        if ( gController!=null)
+        {
+            spawnPoint = gController.GetSpawnTransform(teamNo);
+        }
+        Vector3 targetPosition = spawnPoint.position; 
         
         // 2. NavMesh上の正しい位置を検索
         // 第2引数(out hit): 結果を受け取る、第3引数(1.0f): 検索範囲の半径
