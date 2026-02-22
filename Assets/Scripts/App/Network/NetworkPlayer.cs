@@ -165,7 +165,17 @@ public class NetworkPlayer : NetworkBehaviour
     private void OnClickPerformed()
     {
         // マウス位置の取得
-        Vector2 mousePosition = _inputActions.Player.Point.ReadValue<Vector2>();
+        // InputActionからとってくると画面外タッチ時に0,0を返すバグがあるのでPointerから直取得.
+        Vector2 mousePosition = Pointer.current.position.ReadValue();
+        Debug.Log($"mousePosition x:{mousePosition.x} y:{mousePosition.y}");
+
+        // ゲーム画面外の値を拾ってきてしまうので範囲チェックをおこなう.
+        if (mousePosition.x < 0 || mousePosition.x > Screen.width || 
+            mousePosition.y < 0 || mousePosition.y > Screen.height)
+        {
+            return;
+        }
+
         RequestPathUpdate(mousePosition).Forget();
     }
 
