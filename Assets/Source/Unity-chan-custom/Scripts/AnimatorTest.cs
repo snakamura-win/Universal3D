@@ -27,7 +27,7 @@ public class AnimationTest : MonoBehaviour
     //Called by Events set in the AnimationClip asset
     private void OnCallChangeFace(string str) {
         str = str.Split('@')[0]; //the previous state names contain suffix with '@'
-        Debug.Log($"AnimationEvent:{str}");
+        //Debug.Log($"AnimationEvent:{str}");
         // Assert.IsNotNull(m_faceStateNameSet);
         // if (m_faceStateNameSet.Contains(str)) {
         //     TryOverrideFaceAnimation(str);
