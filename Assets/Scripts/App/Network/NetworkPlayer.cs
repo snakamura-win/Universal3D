@@ -167,7 +167,7 @@ public class NetworkPlayer : NetworkBehaviour
         // マウス位置の取得
         // InputActionからとってくると画面外タッチ時に0,0を返すバグがあるのでPointerから直取得.
         Vector2 mousePosition = Pointer.current.position.ReadValue();
-        Debug.Log($"mousePosition x:{mousePosition.x} y:{mousePosition.y}");
+        //Debug.Log($"mousePosition x:{mousePosition.x} y:{mousePosition.y}");
 
         // ゲーム画面外の値を拾ってきてしまうので範囲チェックをおこなう.
         if (mousePosition.x < 0 || mousePosition.x > Screen.width || 
@@ -184,13 +184,19 @@ public class NetworkPlayer : NetworkBehaviour
         var ray = _mainCamera.ScreenPointToRay(screenPosition);
         if (Physics.Raycast(ray, out var hit))
         {
-            // クライアント先行移動
-            CalculateAndSetPath(hit.point);
-
-            // 【新RPC】サーバーへ通知
+            // スクリーンがクリックされたのでサーバー側へ通知.
             RequestMoveRpc(hit.point);
         }
         await UniTask.Yield();
+    }
+
+    // yは考慮しない.
+    private Vector3 directionToTarget()
+    {
+        Vector3 direction = (_currentTargetPos - transform.position);
+        direction.y = 0f;
+
+        return direction;
     }
 
     private void ProcessMovement()
@@ -198,8 +204,7 @@ public class NetworkPlayer : NetworkBehaviour
         if (!IsMoving()) return;
 
         // 目標地点への移動ベクトル
-        Vector3 direction = (_currentTargetPos - transform.position);
-        direction.y = 0; // 高さは無視
+        Vector3 direction = directionToTarget();
 
         if (direction.magnitude < stopDistance)
         {
@@ -209,7 +214,8 @@ public class NetworkPlayer : NetworkBehaviour
             }
             else
             {
-                // 全てのコーナーに到達
+                // IsMovingで弾いているはずなのでここに到達する時点でエラー.
+                Debug.LogError($"ProcessMovement is Stop magnitude:{direction.magnitude}");
                 return;
             }
         }
@@ -227,7 +233,7 @@ public class NetworkPlayer : NetworkBehaviour
 
     private bool IsMoving()
     {
-        return _pathCorners.Count > 0 || (Vector3.Distance(transform.position, _currentTargetPos) > stopDistance);
+        return _pathCorners.Count > 0 || (directionToTarget().magnitude > stopDistance);
     }
 
     [Rpc(SendTo.Server)]
@@ -252,6 +258,7 @@ public class NetworkPlayer : NetworkBehaviour
     private void UpdateServerState()
     {
         var moving = IsMoving();
+
         var newState = new CharacterState
         {
             Position = transform.position,
