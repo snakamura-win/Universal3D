@@ -1,98 +1,257 @@
-using System.Diagnostics;
+using System.Collections.Generic;
+using Cysharp.Threading.Tasks;
+using R3;
+using Unity.Cinemachine;
 using Unity.Netcode;
 using UnityEngine;
+using UnityEngine.AI;
+using UnityEngine.InputSystem;
 
-namespace App
+// プレイヤーの同期用構造体.
+public struct CharacterState : INetworkSerializable
 {
-    public class NetworkPlayer : NetworkBehaviour
+    public Vector3 Position;
+    public Vector3 Forward;
+    public bool IsMoving;
+    public float Speed;
+
+    public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
     {
-        private float timer = 0f;
-        public float tickInterval = 0.05f; // 20Hz
+        serializer.SerializeValue(ref Position);
+        serializer.SerializeValue(ref Forward);
+        serializer.SerializeValue(ref IsMoving);
+        serializer.SerializeValue(ref Speed);
+    }
+}
 
-        [SerializeField]
-        private GamePlayer _gamePlayer;
+[RequireComponent(typeof(PlayerInput))] // Input Systemのコンポーネントを必須に
+public class NetworkPlayer : NetworkBehaviour
+{
+    [Header("Movement Settings")]
+    [SerializeField] private float moveSpeed = 5f;
+    [SerializeField] private float rotationSpeed = 15f;
+    [SerializeField] private float stopDistance = 0.1f;
+    [SerializeField] private float interpolationTime = 0.08f;
 
-        // Server/Clientともに生成時によばれる_
-        public override void OnNetworkSpawn()
+    private readonly CompositeDisposable _disposables = new();
+    private readonly NetworkVariable<CharacterState> _networkState = new(writePerm: NetworkVariableWritePermission.Server);
+    private readonly SerializableReactiveProperty<CharacterState> _stateRP = new ();
+    public ReadOnlyReactiveProperty<CharacterState> OnStateChanged => _stateRP;
+    public CharacterState CurrentState => _stateRP.Value;
+
+    // Input System
+    private PlayerInputActions _inputActions;
+    private Camera _mainCamera;
+
+    // 経路制御用
+    private Queue<Vector3> _pathCorners = new();
+    private Vector3 _currentTargetPos;
+    private Vector3 _visualVelocity;
+    private Vector3 _lastServerPos;
+
+    private void Awake()
+    {
+        _inputActions = new PlayerInputActions();
+        _mainCamera = Camera.main;
+    }
+
+    public override void OnNetworkSpawn()
+    {
+        _stateRP.Value = _networkState.Value;
+        _networkState.OnValueChanged += (prev, next) =>
         {
-            _gamePlayer.Initialize();
+            _stateRP.Value = next;
+        };
 
-            if (IsClient)
+        OnStateChanged
+            .Subscribe( state =>
             {
-                // 初期パラメータの要求RPC
-                ReqestPlayerFirstPositionRpc();
-            }
+                if (!IsOwner) _lastServerPos = state.Position;
+            })
+            .AddTo(_disposables);
+
+        // Owner（自分）だけが入力を受け付ける
+        if (IsOwner)
+        {
+            _inputActions.Player.Enable();
             
-            UnityEngine.Debug.Log($"OnNetworkSpawn IsServer:{IsServer} IsClient:{IsClient} IsOwner:{IsOwner} ClientId:{this.OwnerClientId}");
+            // Observable.FromEvent<TDelegate, TEventArgs>
+            Observable.FromEvent<System.Action<InputAction.CallbackContext>, InputAction.CallbackContext>(
+                h => context => h(context), // conversion: 内部のActionをInputSystemのDelegateに変換
+                h => _inputActions.Player.Click.performed += h, // addHandler: 登録
+                h => _inputActions.Player.Click.performed -= h  // removeHandler: 解除（これが抜けていました）
+            )
+            .Subscribe(_ => OnClickPerformed())
+            .AddTo(_disposables);
         }
 
-        public override void OnNetworkDespawn()
+        if (IsOwner)
         {
-            
-        }
+            // 1. シーン内の CinemachineCamera を探す
+            var vcam = GameObject.FindAnyObjectByType<CinemachineCamera>();
 
-        private void Update()
-        {
-
-            _gamePlayer.UpdatePlayer();
-
-            SyncServerPos();
-        }
-
-        // Server→Clientへ定期的に位置同期_
-        private void SyncServerPos()
-        {
-            if (IsServer)
+            if (vcam != null)
             {
-                timer += Time.unscaledDeltaTime;
-                if (timer >= tickInterval)
-                {
-                    timer = 0f;
-                    UnityEngine.Debug.Log($"SyncServerPos clientId:{this.OwnerClientId}");
-                    SyncPlayerPositionRpc(transform.position);
-                }
+                // 2. 自分の Transform を追跡対象に設定
+                // v3 では Target.TrackingTarget を使います
+                vcam.Target.TrackingTarget = this.transform;
+                
+                // もし Rotation Control を使っていて、自分を常に向いてほしい場合はこちらも設定
+                // vcam.Target.LookAtTarget = this.transform; 
+
+                Debug.Log($"[Camera] {gameObject.name} をカメラターゲットに設定しました。");
+            }
+            else
+            {
+                Debug.LogWarning("[Camera] シーン内に CinemachineCamera が見つかりませんでした。");
             }
         }
 
-        public void SyncPlayerMoveTaregt(Vector3 targetPos)
+        // 初期値の適用
+        _lastServerPos = transform.position;
+        _currentTargetPos = transform.position;
+
+        // 
+        _stateRP.Value = _networkState.Value;
+        
+        // 見た目の初期化_
+        var colorChanger = GetComponentInChildren<MaterialColorChanger>();
+        if ( IsOwner )
         {
-            if ( IsClient )
+            colorChanger.ChangeColor( Color.blue, true);
+        }
+        else
+        {
+            colorChanger.ChangeColor( Color.gray, true);
+        }
+    }
+
+    public override void OnNetworkDespawn()
+    {
+        _disposables.Dispose();
+        _stateRP.Dispose();
+        base.OnNetworkDespawn();
+    }
+
+    private void Update()
+    {
+        // 物理・座標移動ロジック
+        if (IsOwner || IsServer) ProcessMovement();
+        
+        // サーバーによるステート確定と同期
+        if (IsServer) UpdateServerState();
+        
+        // クライアント側の座標補間（見た目のみ）
+        ApplyTransformSync();
+    }
+
+    // Input Systemからのコールバック
+    private void OnClickPerformed()
+    {
+        // マウス位置の取得
+        Vector2 mousePosition = _inputActions.Player.Point.ReadValue<Vector2>();
+        RequestPathUpdate(mousePosition).Forget();
+    }
+
+    private async UniTaskVoid RequestPathUpdate(Vector2 screenPosition)
+    {
+        var ray = _mainCamera.ScreenPointToRay(screenPosition);
+        if (Physics.Raycast(ray, out var hit))
+        {
+            // クライアント先行移動
+            CalculateAndSetPath(hit.point);
+
+            // 【新RPC】サーバーへ通知
+            RequestMoveRpc(hit.point);
+        }
+        await UniTask.Yield();
+    }
+
+    private void ProcessMovement()
+    {
+        if (!IsMoving()) return;
+
+        // 目標地点への移動ベクトル
+        Vector3 direction = (_currentTargetPos - transform.position);
+        direction.y = 0; // 高さは無視
+
+        if (direction.magnitude < stopDistance)
+        {
+            if (_pathCorners.Count > 0)
             {
-                UnityEngine.Debug.Log($"SyncPlayerMoveTaregt clientId:{this.OwnerClientId}");
-                SyncPlayerMoveTargetRpc(targetPos);
+                _currentTargetPos = _pathCorners.Dequeue();
+            }
+            else
+            {
+                // 全てのコーナーに到達
+                return;
             }
         }
 
-        // パケロスなしでターゲットに移動先を通知
-        [Rpc(SendTo.Server, Delivery = RpcDelivery.Reliable)]
-        private void SyncPlayerMoveTargetRpc(Vector3 targetPos)
+        // 実際の移動（自前）
+        transform.position += direction.normalized * moveSpeed * Time.deltaTime;
+        
+        // 向きの更新
+        if (direction.sqrMagnitude > 0.001f)
         {
-            // 経路計算のためのTargetPosを受け取って経路計算を行う.
-            _gamePlayer.SyncPlayerMoveTarget(targetPos);
+            Quaternion targetRot = Quaternion.LookRotation(direction.normalized);
+            transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, Time.deltaTime * rotationSpeed);
         }
+    }
 
-        // パケロスなしで初回の位置同期を要求_
-        [Rpc(SendTo.Server, Delivery = RpcDelivery.Reliable)]
-        private void ReqestPlayerFirstPositionRpc()
+    private bool IsMoving()
+    {
+        return _pathCorners.Count > 0 || (Vector3.Distance(transform.position, _currentTargetPos) > stopDistance);
+    }
+
+    [Rpc(SendTo.Server)]
+    private void RequestMoveRpc(Vector3 destination)
+    {
+        // サーバー側での経路計算とバリデーション
+        CalculateAndSetPath(destination);
+    }
+
+    private void CalculateAndSetPath(Vector3 destination)
+    {
+        NavMeshPath path = new NavMeshPath();
+        if (NavMesh.CalculatePath(transform.position, destination, NavMesh.AllAreas, path))
         {
-            // 初回位置同期をクライアントへ通知_
-            SyncPlayerFirstPositionRpc(transform.position);
+            _pathCorners.Clear();
+            // インデックス0は現在地なので1から開始
+            for (int i = 1; i < path.corners.Length; i++) _pathCorners.Enqueue(path.corners[i]);
+            if (_pathCorners.Count > 0) _currentTargetPos = _pathCorners.Dequeue();
         }
+    }
 
-        // 初回はパケロスなしでクライアントに位置同期
-        [Rpc(SendTo.ClientsAndHost, Delivery = RpcDelivery.Reliable)]
-        private void SyncPlayerFirstPositionRpc(Vector3 pos)
+    private void UpdateServerState()
+    {
+        var moving = IsMoving();
+        var newState = new CharacterState
         {
-            _gamePlayer.SyncPlayerFirstPosition(pos);
-        }
+            Position = transform.position,
+            Forward = transform.forward,
+            IsMoving = moving,
+            Speed = moving ? 1.0f : 0.0f
+        };
 
-        // パケロス許容でクライアントに現在位置を同期
-        [Rpc(SendTo.ClientsAndHost, Delivery = RpcDelivery.Unreliable)]
-        private void SyncPlayerPositionRpc(Vector3 pos)
+        _networkState.Value = newState;
+
+        // サーバー自身はOnValueChangedが発火しないため直接更新.
+        _stateRP.Value = newState;
+    }
+
+    private void ApplyTransformSync()
+    {
+        if (!IsOwner)
         {
-            // いったん補完なしで
-            UnityEngine.Debug.Log($"SyncPlayerPositionRpc ownerId:{this.OwnerClientId} pos:{pos}");
-            transform.position = pos;
+            transform.position = Vector3.SmoothDamp(transform.position, _lastServerPos, ref _visualVelocity, interpolationTime);
+
+            Vector3 forward = _networkState.Value.Forward;
+            if (forward.sqrMagnitude > 0.001f)
+            {
+                Quaternion targetRot = Quaternion.LookRotation(forward);
+                transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, Time.deltaTime * rotationSpeed);
+            }
         }
     }
 }

@@ -12,9 +12,9 @@ public class GameController : MonoSingleton<GameController>
     [SerializeField]
     private List<Transform> _spawnPoint = new ();
 
-    private Dictionary<ulong, NetworkPlayerTest> _players = new ();
+    private Dictionary<ulong, NetworkPlayer> _players = new ();
 
-    public void RegisterAndInitialPlayer(ulong cliendId, NetworkPlayerTest player)
+    public void RegisterAndInitialPlayer(ulong cliendId, NetworkPlayer player)
     {
         var isAdd = _players.TryAdd( player.OwnerClientId, player);
     }

@@ -12,6 +12,8 @@ public class GameNetworkController : NetworkBehaviour
 
     private CompositeDisposable _conpositeDisposables;
 
+    private HashSet<GameObject> _addNetworkPrefabs = new ();
+
     // 各ClientIdのロード完了状態を管理
     private readonly Dictionary<ulong, bool> _clientReadyStatus = new Dictionary<ulong, bool>();
 
@@ -22,6 +24,7 @@ public class GameNetworkController : NetworkBehaviour
 
     public override void OnNetworkSpawn()
     {
+        _addNetworkPrefabs.Clear();
         Debug.Log("GameNetworkController OnNetworkSpawn");
         SubscribeToNetworkEvents();
     }
@@ -30,6 +33,12 @@ public class GameNetworkController : NetworkBehaviour
     {
         Debug.Log("GameNetworkController OnNetworkDespawn");
         UnSubscribeToNetworkEvents();
+
+        foreach( var prefab in _addNetworkPrefabs)
+        {
+            NetworkManager.Singleton.RemoveNetworkPrefab(prefab);
+        }
+        _addNetworkPrefabs.Clear();
     }
 
     private void SubscribeToNetworkEvents()
@@ -150,9 +159,12 @@ public class GameNetworkController : NetworkBehaviour
         GameObject prefab = playerPrefab;
         
         // NetworkManagerのPrefabリストに登録しておく必要あり.
+        // 実は接続前に確定させてセットしていないとだめだった模様.
+        // いったんこの処理は残したまま、事前セットで運用しておく.
         if (!NetworkManager.Singleton.NetworkConfig.Prefabs.Contains(prefab))
         {
             NetworkManager.Singleton.AddNetworkPrefab(prefab);
+            _addNetworkPrefabs.Add(prefab);
         }
         
         LoadedPlayerPrefabRpc();

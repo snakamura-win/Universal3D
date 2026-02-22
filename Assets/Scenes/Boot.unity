@@ -262,7 +262,7 @@ MonoBehaviour:
   ConnectionData:
     Address: 127.0.0.1
     Port: 7777
-    ServerListenAddress: 
+    ServerListenAddress: 127.0.0.1
     ClientBindPort: 0
   DebugSimulator:
     PacketDelayMS: 0
@@ -429,7 +429,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ConnectionManager
   ShowTopMostFoldoutHeaderGroup: 1
-  _networkRoot: {fileID: 1407523182}
 --- !u!114 &1513337881
 MonoBehaviour:
   m_ObjectHideFlags: 0
