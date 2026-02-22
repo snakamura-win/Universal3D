@@ -81,10 +81,9 @@ public class NetworkPlayer : NetworkBehaviour
             _inputActions.Player.Enable();
             
             // Observable.FromEvent<TDelegate, TEventArgs>
-            Observable.FromEvent<System.Action<InputAction.CallbackContext>, InputAction.CallbackContext>(
-                h => context => h(context), // conversion: 内部のActionをInputSystemのDelegateに変換
-                h => _inputActions.Player.Click.performed += h, // addHandler: 登録
-                h => _inputActions.Player.Click.performed -= h  // removeHandler: 解除（これが抜けていました）
+            Observable.FromEvent<InputAction.CallbackContext>(
+                h => _inputActions.Player.Click.performed += h,
+                h => _inputActions.Player.Click.performed -= h
             )
             .Subscribe(_ => OnClickPerformed())
             .AddTo(_disposables);
@@ -189,7 +188,7 @@ public class NetworkPlayer : NetworkBehaviour
             // スクリーンがクリックされたのでサーバー側へ通知.
             RequestMoveRpc(hit.point);
         }
-        await UniTask.Yield();
+        await UniTask.CompletedTask;
     }
 
     // yは考慮しない.
