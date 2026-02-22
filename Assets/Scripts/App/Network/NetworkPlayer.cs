@@ -70,7 +70,8 @@ public class NetworkPlayer : NetworkBehaviour
         OnStateChanged
             .Subscribe( state =>
             {
-                if (!IsOwner) _lastServerPos = state.Position;
+                // サーバー側で計算したPositionを受け取る.
+                _lastServerPos = state.Position;
             })
             .AddTo(_disposables);
 
@@ -152,7 +153,8 @@ public class NetworkPlayer : NetworkBehaviour
     private void Update()
     {
         // 物理・座標移動ロジック
-        if (IsOwner || IsServer) ProcessMovement();
+        //if (IsOwner || IsServer) ProcessMovement();
+        if (IsServer) ProcessMovement();
         
         // サーバーによるステート確定と同期
         if (IsServer) UpdateServerState();
@@ -275,7 +277,8 @@ public class NetworkPlayer : NetworkBehaviour
 
     private void ApplyTransformSync()
     {
-        if (!IsOwner)
+        // Serverでない(Hostでない)場合は送られてきた_lastServerPosを元に移動.
+        if (!IsServer)
         {
             transform.position = Vector3.SmoothDamp(transform.position, _lastServerPos, ref _visualVelocity, interpolationTime);
 
