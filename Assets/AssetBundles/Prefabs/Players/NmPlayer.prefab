@@ -78,6 +78,7 @@ MonoBehaviour:
   rotationSpeed: 15
   stopDistance: 0.1
   interpolationTime: 0.08
+  _playerVisuals: {fileID: 104485251007791253}
 --- !u!114 &279103617359137061
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -152,6 +153,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 6913e4d301019ad41810069bf128825c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: '::'
+  _networkPlayer: {fileID: 7273728710358696643}
+  _visualPrefab: {fileID: 0}
+  dampTime: 0.1
 --- !u!1 &8476221455183165806
 GameObject:
   m_ObjectHideFlags: 0

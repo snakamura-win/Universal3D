@@ -48,6 +48,10 @@ public class NetworkPlayer : NetworkBehaviour
     private Vector3 _currentTargetPos;
     private Vector3 _visualVelocity;
     private Vector3 _lastServerPos;
+    
+    [SerializeField]
+    private PlayerVisuals _playerVisuals;
+    public PlayerVisuals PlayerVisuals => _playerVisuals;
 
     private void Awake()
     {
@@ -124,6 +128,12 @@ public class NetworkPlayer : NetworkBehaviour
         {
             colorChanger.ChangeColor( Color.gray, true);
         }
+
+        var gameController = GameController.Instance;
+        if ( gameController != null )
+        {
+            gameController.RegisterAndInitialPlayer(this.OwnerClientId, this);
+        }
     }
 
     public override void OnNetworkDespawn()
@@ -131,6 +141,12 @@ public class NetworkPlayer : NetworkBehaviour
         _disposables.Dispose();
         _stateRP.Dispose();
         base.OnNetworkDespawn();
+
+        var gameController = GameController.Instance;
+        if ( gameController != null )
+        {
+            gameController.UnRegisterPlayer(this.OwnerClientId);
+        }
     }
 
     private void Update()

@@ -1,13 +1,12 @@
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.InputSystem.Utilities;
 public class GameController : MonoSingleton<GameController>
 {
     [SerializeField]
     private GameNetworkController _networkController;
 
     [SerializeField]
-    private List<Material> _playerMat = new ();
+    private List<GameObject> _playerPrefabs = new ();
 
     [SerializeField]
     private List<Transform> _spawnPoint = new ();
@@ -17,6 +16,19 @@ public class GameController : MonoSingleton<GameController>
     public void RegisterAndInitialPlayer(ulong cliendId, NetworkPlayer player)
     {
         var isAdd = _players.TryAdd( player.OwnerClientId, player);
+
+        var visuals = player.PlayerVisuals;
+
+        // 本実装ではセットすべきPrefabはclientIdに紐づいて事前に登録されている.
+        // いまは仮でシーンに指したprefabを利用.
+        if ( _playerPrefabs.Count == 2 )
+        {
+            var prefabId = (int)(cliendId) % 2;
+            var prefab = _playerPrefabs[prefabId];
+
+            visuals.SetUp(prefab);  
+        };
+      
     }
 
     public void UnRegisterPlayer(ulong clientId)

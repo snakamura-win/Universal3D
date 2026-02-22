@@ -764,8 +764,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 039cb3f19a3b8b74caac187aa9d77746, type: 3}
   m_Name: 
   m_EditorClassIdentifier: '::'
-  _networkController: {fileID: 0}
-  _playerMat: []
+  _networkController: {fileID: 1322994170}
+  _playerPrefabs:
+  - {fileID: 100264, guid: 28fdc63d99f374841880f827cc93babc, type: 3}
+  - {fileID: 100264, guid: 02018fc0b5b6b8842a84138e3d0d192c, type: 3}
   _spawnPoint:
   - {fileID: 956679917}
   - {fileID: 166392237}

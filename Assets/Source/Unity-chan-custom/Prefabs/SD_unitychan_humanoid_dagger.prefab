@@ -595,7 +595,6 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 400244}
-  - component: {fileID: 11400032}
   m_Layer: 0
   m_Name: J_R_SkirtBack_01
   m_TagString: Untagged
@@ -619,31 +618,6 @@ Transform:
   - {fileID: 400010}
   m_Father: {fileID: 400258}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &11400032
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 100012}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 37b7c58dc2d739b4c90fe59f6875debf, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  child: {fileID: 400010}
-  boneAxis: {x: 0, y: 0, z: -1}
-  radius: 0.03
-  isUseEachBoneForceSettings: 1
-  stiffnessForce: 0.01
-  dragForce: 0.4
-  springForce: {x: 0, y: -0.01, z: 0}
-  colliders:
-  - {fileID: 11400022}
-  - {fileID: 11400024}
-  - {fileID: 11400028}
-  debug: 1
-  threshold: 0.01
 --- !u!1 &100014
 GameObject:
   m_ObjectHideFlags: 0
@@ -684,7 +658,6 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 400014}
-  - component: {fileID: 11400034}
   m_Layer: 0
   m_Name: J_R_Skirt_01
   m_TagString: Untagged
@@ -708,31 +681,6 @@ Transform:
   - {fileID: 400012}
   m_Father: {fileID: 400246}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &11400034
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 100016}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 37b7c58dc2d739b4c90fe59f6875debf, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  child: {fileID: 400012}
-  boneAxis: {x: 0, y: 0, z: -1}
-  radius: 0.05
-  isUseEachBoneForceSettings: 1
-  stiffnessForce: 0.01
-  dragForce: 0.4
-  springForce: {x: 0, y: -0.0001, z: 0}
-  colliders:
-  - {fileID: 11400022}
-  - {fileID: 11400024}
-  - {fileID: 11400028}
-  debug: 1
-  threshold: 0.01
 --- !u!1 &100018
 GameObject:
   m_ObjectHideFlags: 0
@@ -742,7 +690,6 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 400246}
-  - component: {fileID: 11400036}
   m_Layer: 0
   m_Name: J_R_Skirt_00
   m_TagString: Untagged
@@ -766,31 +713,6 @@ Transform:
   - {fileID: 400014}
   m_Father: {fileID: 400258}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &11400036
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 100018}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 37b7c58dc2d739b4c90fe59f6875debf, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  child: {fileID: 400014}
-  boneAxis: {x: 0, y: 0, z: -1}
-  radius: 0.05
-  isUseEachBoneForceSettings: 1
-  stiffnessForce: 0.01
-  dragForce: 0.4
-  springForce: {x: 0, y: -0.01, z: 0}
-  colliders:
-  - {fileID: 11400022}
-  - {fileID: 11400024}
-  - {fileID: 11400028}
-  debug: 1
-  threshold: 0.01
 --- !u!1 &100020
 GameObject:
   m_ObjectHideFlags: 0
@@ -831,7 +753,6 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 400248}
-  - component: {fileID: 11400038}
   m_Layer: 0
   m_Name: J_L_SkirtBack_01
   m_TagString: Untagged
@@ -855,31 +776,6 @@ Transform:
   - {fileID: 400016}
   m_Father: {fileID: 400258}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &11400038
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 100022}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 37b7c58dc2d739b4c90fe59f6875debf, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  child: {fileID: 400016}
-  boneAxis: {x: 0, y: 0, z: -1}
-  radius: 0.03
-  isUseEachBoneForceSettings: 1
-  stiffnessForce: 0.01
-  dragForce: 0.4
-  springForce: {x: 0, y: -0.01, z: 0}
-  colliders:
-  - {fileID: 11400022}
-  - {fileID: 11400026}
-  - {fileID: 11400030}
-  debug: 1
-  threshold: 0.01
 --- !u!1 &100024
 GameObject:
   m_ObjectHideFlags: 0
@@ -920,7 +816,6 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 400020}
-  - component: {fileID: 11400040}
   m_Layer: 0
   m_Name: J_L_Skirt_01
   m_TagString: Untagged
@@ -944,31 +839,6 @@ Transform:
   - {fileID: 400018}
   m_Father: {fileID: 400250}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &11400040
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 100026}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 37b7c58dc2d739b4c90fe59f6875debf, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  child: {fileID: 400018}
-  boneAxis: {x: 0, y: 0, z: -1}
-  radius: 0.05
-  isUseEachBoneForceSettings: 1
-  stiffnessForce: 0.01
-  dragForce: 0.4
-  springForce: {x: 0, y: -0.0001, z: 0}
-  colliders:
-  - {fileID: 11400022}
-  - {fileID: 11400026}
-  - {fileID: 11400030}
-  debug: 1
-  threshold: 0.01
 --- !u!1 &100028
 GameObject:
   m_ObjectHideFlags: 0
@@ -978,7 +848,6 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 400250}
-  - component: {fileID: 11400042}
   m_Layer: 0
   m_Name: J_L_Skirt_00
   m_TagString: Untagged
@@ -1002,31 +871,6 @@ Transform:
   - {fileID: 400020}
   m_Father: {fileID: 400258}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &11400042
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 100028}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 37b7c58dc2d739b4c90fe59f6875debf, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  child: {fileID: 400020}
-  boneAxis: {x: 0, y: 0, z: -1}
-  radius: 0.05
-  isUseEachBoneForceSettings: 1
-  stiffnessForce: 0.01
-  dragForce: 0.4
-  springForce: {x: 0, y: -0.01, z: 0}
-  colliders:
-  - {fileID: 11400022}
-  - {fileID: 11400026}
-  - {fileID: 11400030}
-  debug: 1
-  threshold: 0.01
 --- !u!1 &100030
 GameObject:
   m_ObjectHideFlags: 0
@@ -1067,7 +911,6 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 400216}
-  - component: {fileID: 11400044}
   m_Layer: 0
   m_Name: J_acce_00
   m_TagString: Untagged
@@ -1091,28 +934,6 @@ Transform:
   - {fileID: 400022}
   m_Father: {fileID: 400224}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &11400044
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 100032}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 37b7c58dc2d739b4c90fe59f6875debf, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  child: {fileID: 400022}
-  boneAxis: {x: 0, y: 0, z: -1}
-  radius: 0.05
-  isUseEachBoneForceSettings: 1
-  stiffnessForce: 0.01
-  dragForce: 0.1
-  springForce: {x: 0, y: -0.0001, z: 0}
-  colliders: []
-  debug: 1
-  threshold: 0.01
 --- !u!1 &100034
 GameObject:
   m_ObjectHideFlags: 0
@@ -2006,7 +1827,6 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 400078}
-  - component: {fileID: 11400006}
   m_Layer: 0
   m_Name: Character1_RightHand
   m_TagString: Untagged
@@ -2035,19 +1855,6 @@ Transform:
   - {fileID: 5431475322478400193}
   m_Father: {fileID: 400082}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &11400006
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 100090}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: fcb73b690c023734fb267911061a15c6, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  radius: 0.07
 --- !u!1 &100092
 GameObject:
   m_ObjectHideFlags: 0
@@ -2057,7 +1864,6 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 400082}
-  - component: {fileID: 11400008}
   m_Layer: 0
   m_Name: Character1_RightForeArm
   m_TagString: Untagged
@@ -2087,19 +1893,6 @@ Transform:
   - {fileID: 400066}
   m_Father: {fileID: 400084}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &11400008
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 100092}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: fcb73b690c023734fb267911061a15c6, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  radius: 0.05
 --- !u!1 &100094
 GameObject:
   m_ObjectHideFlags: 0
@@ -2109,7 +1902,6 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 400084}
-  - component: {fileID: 11400010}
   m_Layer: 0
   m_Name: Character1_RightArm
   m_TagString: Untagged
@@ -2134,19 +1926,6 @@ Transform:
   - {fileID: 400080}
   m_Father: {fileID: 400218}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &11400010
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 100094}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: fcb73b690c023734fb267911061a15c6, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  radius: 0.05
 --- !u!1 &100096
 GameObject:
   m_ObjectHideFlags: 0
@@ -2219,7 +1998,6 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 400088}
-  - component: {fileID: 11400046}
   m_Layer: 0
   m_Name: J_R_HeadRibbon_02
   m_TagString: Untagged
@@ -2243,29 +2021,6 @@ Transform:
   - {fileID: 400086}
   m_Father: {fileID: 400090}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &11400046
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 100100}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 37b7c58dc2d739b4c90fe59f6875debf, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  child: {fileID: 400086}
-  boneAxis: {x: 0, y: 0, z: 1}
-  radius: 0.05
-  isUseEachBoneForceSettings: 1
-  stiffnessForce: 0.01
-  dragForce: 0.4
-  springForce: {x: 0, y: -0.0001, z: 0}
-  colliders:
-  - {fileID: 11400018}
-  debug: 1
-  threshold: 0.01
 --- !u!1 &100102
 GameObject:
   m_ObjectHideFlags: 0
@@ -2275,7 +2030,6 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 400090}
-  - component: {fileID: 11400048}
   m_Layer: 0
   m_Name: J_R_HeadRibbon_01
   m_TagString: Untagged
@@ -2299,29 +2053,6 @@ Transform:
   - {fileID: 400088}
   m_Father: {fileID: 400126}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &11400048
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 100102}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 37b7c58dc2d739b4c90fe59f6875debf, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  child: {fileID: 400088}
-  boneAxis: {x: 0, y: 0, z: 1}
-  radius: 0.05
-  isUseEachBoneForceSettings: 1
-  stiffnessForce: 0.01
-  dragForce: 0.4
-  springForce: {x: 0, y: -0.0001, z: 0}
-  colliders:
-  - {fileID: 11400018}
-  debug: 1
-  threshold: 0.01
 --- !u!1 &100104
 GameObject:
   m_ObjectHideFlags: 0
@@ -2331,7 +2062,6 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 400126}
-  - component: {fileID: 11400050}
   m_Layer: 0
   m_Name: J_R_HeadRibbon_00
   m_TagString: Untagged
@@ -2355,29 +2085,6 @@ Transform:
   - {fileID: 400090}
   m_Father: {fileID: 400152}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &11400050
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 100104}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 37b7c58dc2d739b4c90fe59f6875debf, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  child: {fileID: 400090}
-  boneAxis: {x: 0, y: 0, z: 1}
-  radius: 0.05
-  isUseEachBoneForceSettings: 1
-  stiffnessForce: 0.01
-  dragForce: 0.4
-  springForce: {x: 0, y: -0.0001, z: 0}
-  colliders:
-  - {fileID: 11400018}
-  debug: 1
-  threshold: 0.01
 --- !u!1 &100106
 GameObject:
   m_ObjectHideFlags: 0
@@ -2418,7 +2125,6 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 400094}
-  - component: {fileID: 11400052}
   m_Layer: 0
   m_Name: J_R_HairTail_02
   m_TagString: Untagged
@@ -2442,33 +2148,6 @@ Transform:
   - {fileID: 400092}
   m_Father: {fileID: 400096}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &11400052
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 100108}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 37b7c58dc2d739b4c90fe59f6875debf, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  child: {fileID: 400092}
-  boneAxis: {x: 0, y: 0, z: -1}
-  radius: 0.05
-  isUseEachBoneForceSettings: 1
-  stiffnessForce: 0.01
-  dragForce: 0.4
-  springForce: {x: 0, y: -0.0001, z: 0}
-  colliders:
-  - {fileID: 11400018}
-  - {fileID: 11400010}
-  - {fileID: 11400008}
-  - {fileID: 11400020}
-  - {fileID: 11400006}
-  debug: 1
-  threshold: 0.01
 --- !u!1 &100110
 GameObject:
   m_ObjectHideFlags: 0
@@ -2478,7 +2157,6 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 400096}
-  - component: {fileID: 11400054}
   m_Layer: 0
   m_Name: J_R_HairTail_01
   m_TagString: Untagged
@@ -2502,32 +2180,6 @@ Transform:
   - {fileID: 400094}
   m_Father: {fileID: 400128}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &11400054
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 100110}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 37b7c58dc2d739b4c90fe59f6875debf, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  child: {fileID: 400094}
-  boneAxis: {x: 0, y: 0, z: -1}
-  radius: 0.05
-  isUseEachBoneForceSettings: 1
-  stiffnessForce: 0.01
-  dragForce: 0.4
-  springForce: {x: 0, y: -0.0001, z: 0}
-  colliders:
-  - {fileID: 11400018}
-  - {fileID: 11400010}
-  - {fileID: 11400008}
-  - {fileID: 11400020}
-  debug: 1
-  threshold: 0.01
 --- !u!1 &100112
 GameObject:
   m_ObjectHideFlags: 0
@@ -2537,7 +2189,6 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 400128}
-  - component: {fileID: 11400056}
   m_Layer: 0
   m_Name: J_R_HairTail_00
   m_TagString: Untagged
@@ -2561,32 +2212,6 @@ Transform:
   - {fileID: 400096}
   m_Father: {fileID: 400152}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &11400056
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 100112}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 37b7c58dc2d739b4c90fe59f6875debf, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  child: {fileID: 400096}
-  boneAxis: {x: 0, y: 0, z: -1}
-  radius: 0.08
-  isUseEachBoneForceSettings: 1
-  stiffnessForce: 0.01
-  dragForce: 0.4
-  springForce: {x: 0, y: -0.007, z: 0}
-  colliders:
-  - {fileID: 11400018}
-  - {fileID: 11400010}
-  - {fileID: 11400008}
-  - {fileID: 11400020}
-  debug: 1
-  threshold: 0.01
 --- !u!1 &100114
 GameObject:
   m_ObjectHideFlags: 0
@@ -2627,7 +2252,6 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 400100}
-  - component: {fileID: 11400058}
   m_Layer: 0
   m_Name: J_R_HairSide_01
   m_TagString: Untagged
@@ -2651,28 +2275,6 @@ Transform:
   - {fileID: 400098}
   m_Father: {fileID: 400130}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &11400058
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 100116}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 37b7c58dc2d739b4c90fe59f6875debf, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  child: {fileID: 400098}
-  boneAxis: {x: 1, y: 0, z: 0}
-  radius: 0.05
-  isUseEachBoneForceSettings: 1
-  stiffnessForce: 0.01
-  dragForce: 0.4
-  springForce: {x: 0, y: -0.0001, z: 0}
-  colliders: []
-  debug: 1
-  threshold: 0.01
 --- !u!1 &100118
 GameObject:
   m_ObjectHideFlags: 0
@@ -2682,7 +2284,6 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 400130}
-  - component: {fileID: 11400060}
   m_Layer: 0
   m_Name: J_R_HairSide_00
   m_TagString: Untagged
@@ -2706,28 +2307,6 @@ Transform:
   - {fileID: 400100}
   m_Father: {fileID: 400152}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &11400060
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 100118}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 37b7c58dc2d739b4c90fe59f6875debf, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  child: {fileID: 400100}
-  boneAxis: {x: 1, y: 0, z: 0}
-  radius: 0.05
-  isUseEachBoneForceSettings: 1
-  stiffnessForce: 0.01
-  dragForce: 0.4
-  springForce: {x: 0, y: -0.0001, z: 0}
-  colliders: []
-  debug: 1
-  threshold: 0.01
 --- !u!1 &100120
 GameObject:
   m_ObjectHideFlags: 0
@@ -2768,7 +2347,6 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 400132}
-  - component: {fileID: 11400062}
   m_Layer: 0
   m_Name: J_R_HairSide2_00
   m_TagString: Untagged
@@ -2792,28 +2370,6 @@ Transform:
   - {fileID: 400102}
   m_Father: {fileID: 400152}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &11400062
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 100122}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 37b7c58dc2d739b4c90fe59f6875debf, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  child: {fileID: 400102}
-  boneAxis: {x: 0, y: 0, z: -1}
-  radius: 0.05
-  isUseEachBoneForceSettings: 1
-  stiffnessForce: 0.01
-  dragForce: 0.4
-  springForce: {x: 0, y: -0.0001, z: 0}
-  colliders: []
-  debug: 1
-  threshold: 0.01
 --- !u!1 &100124
 GameObject:
   m_ObjectHideFlags: 0
@@ -2854,7 +2410,6 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 400134}
-  - component: {fileID: 11400064}
   m_Layer: 0
   m_Name: J_R_HairFront_00
   m_TagString: Untagged
@@ -2878,28 +2433,6 @@ Transform:
   - {fileID: 400104}
   m_Father: {fileID: 400152}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &11400064
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 100126}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 37b7c58dc2d739b4c90fe59f6875debf, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  child: {fileID: 400104}
-  boneAxis: {x: 0, y: 0, z: -1}
-  radius: 0.05
-  isUseEachBoneForceSettings: 1
-  stiffnessForce: 0.01
-  dragForce: 0.4
-  springForce: {x: 0, y: -0.0001, z: 0}
-  colliders: []
-  debug: 1
-  threshold: 0.01
 --- !u!1 &100128
 GameObject:
   m_ObjectHideFlags: 0
@@ -2940,7 +2473,6 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 400108}
-  - component: {fileID: 11400066}
   m_Layer: 0
   m_Name: J_L_HeadRibbon_02
   m_TagString: Untagged
@@ -2964,29 +2496,6 @@ Transform:
   - {fileID: 400106}
   m_Father: {fileID: 400110}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &11400066
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 100130}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 37b7c58dc2d739b4c90fe59f6875debf, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  child: {fileID: 400106}
-  boneAxis: {x: 0, y: 0, z: 1}
-  radius: 0.05
-  isUseEachBoneForceSettings: 1
-  stiffnessForce: 0.01
-  dragForce: 0.4
-  springForce: {x: 0, y: -0.0001, z: 0}
-  colliders:
-  - {fileID: 11400018}
-  debug: 1
-  threshold: 0.01
 --- !u!1 &100132
 GameObject:
   m_ObjectHideFlags: 0
@@ -2996,7 +2505,6 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 400110}
-  - component: {fileID: 11400068}
   m_Layer: 0
   m_Name: J_L_HeadRibbon_01
   m_TagString: Untagged
@@ -3020,29 +2528,6 @@ Transform:
   - {fileID: 400108}
   m_Father: {fileID: 400136}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &11400068
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 100132}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 37b7c58dc2d739b4c90fe59f6875debf, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  child: {fileID: 400108}
-  boneAxis: {x: 0, y: 0, z: 1}
-  radius: 0.05
-  isUseEachBoneForceSettings: 1
-  stiffnessForce: 0.01
-  dragForce: 0.4
-  springForce: {x: 0, y: -0.0001, z: 0}
-  colliders:
-  - {fileID: 11400018}
-  debug: 1
-  threshold: 0.01
 --- !u!1 &100134
 GameObject:
   m_ObjectHideFlags: 0
@@ -3052,7 +2537,6 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 400136}
-  - component: {fileID: 11400070}
   m_Layer: 0
   m_Name: J_L_HeadRibbon_00
   m_TagString: Untagged
@@ -3076,29 +2560,6 @@ Transform:
   - {fileID: 400110}
   m_Father: {fileID: 400152}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &11400070
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 100134}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 37b7c58dc2d739b4c90fe59f6875debf, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  child: {fileID: 400110}
-  boneAxis: {x: 0, y: 0, z: 1}
-  radius: 0.05
-  isUseEachBoneForceSettings: 1
-  stiffnessForce: 0.01
-  dragForce: 0.4
-  springForce: {x: 0, y: -0.0001, z: 0}
-  colliders:
-  - {fileID: 11400018}
-  debug: 1
-  threshold: 0.01
 --- !u!1 &100136
 GameObject:
   m_ObjectHideFlags: 0
@@ -3139,7 +2600,6 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 400114}
-  - component: {fileID: 11400072}
   m_Layer: 0
   m_Name: J_L_HairTail_02
   m_TagString: Untagged
@@ -3163,33 +2623,6 @@ Transform:
   - {fileID: 400112}
   m_Father: {fileID: 400116}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &11400072
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 100138}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 37b7c58dc2d739b4c90fe59f6875debf, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  child: {fileID: 400112}
-  boneAxis: {x: 0, y: 0, z: -1}
-  radius: 0.05
-  isUseEachBoneForceSettings: 1
-  stiffnessForce: 0.01
-  dragForce: 0.4
-  springForce: {x: 0, y: -0.0001, z: 0}
-  colliders:
-  - {fileID: 11400018}
-  - {fileID: 11400016}
-  - {fileID: 11400014}
-  - {fileID: 11400020}
-  - {fileID: 11400012}
-  debug: 1
-  threshold: 0.01
 --- !u!1 &100140
 GameObject:
   m_ObjectHideFlags: 0
@@ -3199,7 +2632,6 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 400116}
-  - component: {fileID: 11400080}
   m_Layer: 0
   m_Name: J_L_HairTail_01
   m_TagString: Untagged
@@ -3223,32 +2655,6 @@ Transform:
   - {fileID: 400114}
   m_Father: {fileID: 400138}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &11400080
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 100140}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 37b7c58dc2d739b4c90fe59f6875debf, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  child: {fileID: 400114}
-  boneAxis: {x: 0, y: 0, z: -1}
-  radius: 0.05
-  isUseEachBoneForceSettings: 1
-  stiffnessForce: 0.01
-  dragForce: 0.4
-  springForce: {x: 0, y: -0.0001, z: 0}
-  colliders:
-  - {fileID: 11400018}
-  - {fileID: 11400016}
-  - {fileID: 11400014}
-  - {fileID: 11400020}
-  debug: 1
-  threshold: 0.01
 --- !u!1 &100142
 GameObject:
   m_ObjectHideFlags: 0
@@ -3258,7 +2664,6 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 400138}
-  - component: {fileID: 11400082}
   m_Layer: 0
   m_Name: J_L_HairTail_00
   m_TagString: Untagged
@@ -3282,32 +2687,6 @@ Transform:
   - {fileID: 400116}
   m_Father: {fileID: 400152}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &11400082
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 100142}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 37b7c58dc2d739b4c90fe59f6875debf, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  child: {fileID: 400116}
-  boneAxis: {x: 0, y: 0, z: -1}
-  radius: 0.08
-  isUseEachBoneForceSettings: 1
-  stiffnessForce: 0.01
-  dragForce: 0.4
-  springForce: {x: 0, y: -0.007, z: 0}
-  colliders:
-  - {fileID: 11400018}
-  - {fileID: 11400016}
-  - {fileID: 11400014}
-  - {fileID: 11400020}
-  debug: 1
-  threshold: 0.01
 --- !u!1 &100144
 GameObject:
   m_ObjectHideFlags: 0
@@ -3348,7 +2727,6 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 400120}
-  - component: {fileID: 11400074}
   m_Layer: 0
   m_Name: J_L_HairSide_01
   m_TagString: Untagged
@@ -3372,28 +2750,6 @@ Transform:
   - {fileID: 400118}
   m_Father: {fileID: 400140}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &11400074
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 100146}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 37b7c58dc2d739b4c90fe59f6875debf, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  child: {fileID: 400118}
-  boneAxis: {x: -1, y: 0, z: 0}
-  radius: 0.05
-  isUseEachBoneForceSettings: 1
-  stiffnessForce: 0.01
-  dragForce: 0.4
-  springForce: {x: 0, y: -0.0001, z: 0}
-  colliders: []
-  debug: 1
-  threshold: 0.01
 --- !u!1 &100148
 GameObject:
   m_ObjectHideFlags: 0
@@ -3403,7 +2759,6 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 400140}
-  - component: {fileID: 11400076}
   m_Layer: 0
   m_Name: J_L_HairSide_00
   m_TagString: Untagged
@@ -3427,28 +2782,6 @@ Transform:
   - {fileID: 400120}
   m_Father: {fileID: 400152}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &11400076
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 100148}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 37b7c58dc2d739b4c90fe59f6875debf, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  child: {fileID: 400120}
-  boneAxis: {x: -1, y: 0, z: 0}
-  radius: 0.05
-  isUseEachBoneForceSettings: 1
-  stiffnessForce: 0.01
-  dragForce: 0.4
-  springForce: {x: 0, y: -0.0001, z: 0}
-  colliders: []
-  debug: 1
-  threshold: 0.01
 --- !u!1 &100150
 GameObject:
   m_ObjectHideFlags: 0
@@ -3489,7 +2822,6 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 400142}
-  - component: {fileID: 11400078}
   m_Layer: 0
   m_Name: J_L_HairSide2_00
   m_TagString: Untagged
@@ -3513,28 +2845,6 @@ Transform:
   - {fileID: 400122}
   m_Father: {fileID: 400152}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &11400078
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 100152}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 37b7c58dc2d739b4c90fe59f6875debf, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  child: {fileID: 400122}
-  boneAxis: {x: 0, y: 0, z: -1}
-  radius: 0.05
-  isUseEachBoneForceSettings: 1
-  stiffnessForce: 0.01
-  dragForce: 0.4
-  springForce: {x: 0, y: -0.0001, z: 0}
-  colliders: []
-  debug: 1
-  threshold: 0.01
 --- !u!1 &100154
 GameObject:
   m_ObjectHideFlags: 0
@@ -3575,7 +2885,6 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 400144}
-  - component: {fileID: 11400086}
   m_Layer: 0
   m_Name: J_L_HairFront_00
   m_TagString: Untagged
@@ -3599,28 +2908,6 @@ Transform:
   - {fileID: 400124}
   m_Father: {fileID: 400152}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &11400086
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 100156}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 37b7c58dc2d739b4c90fe59f6875debf, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  child: {fileID: 400124}
-  boneAxis: {x: 0, y: 0, z: -1}
-  radius: 0.05
-  isUseEachBoneForceSettings: 1
-  stiffnessForce: 0.01
-  dragForce: 0.4
-  springForce: {x: 0, y: -0.0001, z: 0}
-  colliders: []
-  debug: 1
-  threshold: 0.01
 --- !u!1 &100158
 GameObject:
   m_ObjectHideFlags: 0
@@ -4772,7 +4059,6 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 400208}
-  - component: {fileID: 11400012}
   m_Layer: 0
   m_Name: Character1_LeftHand
   m_TagString: Untagged
@@ -4801,19 +4087,6 @@ Transform:
   - {fileID: 1246975316263631399}
   m_Father: {fileID: 400212}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &11400012
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 100224}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: fcb73b690c023734fb267911061a15c6, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  radius: 0.07
 --- !u!1 &100226
 GameObject:
   m_ObjectHideFlags: 0
@@ -4823,7 +4096,6 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 400212}
-  - component: {fileID: 11400014}
   m_Layer: 0
   m_Name: Character1_LeftForeArm
   m_TagString: Untagged
@@ -4853,19 +4125,6 @@ Transform:
   - {fileID: 400196}
   m_Father: {fileID: 400214}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &11400014
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 100226}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: fcb73b690c023734fb267911061a15c6, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  radius: 0.05
 --- !u!1 &100228
 GameObject:
   m_ObjectHideFlags: 0
@@ -4875,7 +4134,6 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 400214}
-  - component: {fileID: 11400016}
   m_Layer: 0
   m_Name: Character1_LeftArm
   m_TagString: Untagged
@@ -4900,19 +4158,6 @@ Transform:
   - {fileID: 400210}
   m_Father: {fileID: 400222}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &11400016
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 100228}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: fcb73b690c023734fb267911061a15c6, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  radius: 0.05
 --- !u!1 &100230
 GameObject:
   m_ObjectHideFlags: 0
@@ -5148,7 +4393,6 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 400234}
-  - component: {fileID: 11400024}
   m_Layer: 0
   m_Name: Character1_RightLeg
   m_TagString: Untagged
@@ -5172,19 +4416,6 @@ Transform:
   - {fileID: 400230}
   m_Father: {fileID: 400254}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &11400024
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 100244}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: fcb73b690c023734fb267911061a15c6, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  radius: 0.05
 --- !u!1 &100246
 GameObject:
   m_ObjectHideFlags: 0
@@ -5322,7 +4553,6 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 400242}
-  - component: {fileID: 11400026}
   m_Layer: 0
   m_Name: Character1_LeftLeg
   m_TagString: Untagged
@@ -5347,19 +4577,6 @@ Transform:
   - {fileID: 400238}
   m_Father: {fileID: 400256}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &11400026
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 100254}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: fcb73b690c023734fb267911061a15c6, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  radius: 0.05
 --- !u!1 &100256
 GameObject:
   m_ObjectHideFlags: 0
@@ -5510,7 +4727,6 @@ GameObject:
   m_Component:
   - component: {fileID: 400264}
   - component: {fileID: 9500000}
-  - component: {fileID: 11400084}
   - component: {fileID: 35605986520559177}
   m_Layer: 0
   m_Name: SD_unitychan_humanoid_dagger
@@ -5559,97 +4775,6 @@ Animator:
   m_AllowConstantClipSamplingOptimization: 1
   m_KeepAnimatorStateOnDisable: 0
   m_WriteDefaultValuesOnDisable: 0
---- !u!114 &11400084
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 100264}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 6514ba86f976d724ab63844a6015b2aa, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  m_dynamicRatio: 1
-  m_baseStiffnessForce: 0.01
-  m_stiffnessScaleCurve:
-    serializedVersion: 2
-    m_Curve:
-    - serializedVersion: 3
-      time: 0
-      value: 0.010707155
-      inSlope: 0
-      outSlope: 0
-      tangentMode: 0
-      weightedMode: 0
-      inWeight: 0.33333334
-      outWeight: 0.33333334
-    - serializedVersion: 3
-      time: 1
-      value: 0.010707155
-      inSlope: 0
-      outSlope: 0
-      tangentMode: 0
-      weightedMode: 0
-      inWeight: 0.33333334
-      outWeight: 0.33333334
-    m_PreInfinity: 2
-    m_PostInfinity: 2
-    m_RotationOrder: 4
-  m_baseDragForce: 0.4
-  m_dragScaleCurve:
-    serializedVersion: 2
-    m_Curve:
-    - serializedVersion: 3
-      time: 0
-      value: 0.40000004
-      inSlope: 0
-      outSlope: 0
-      tangentMode: 0
-      weightedMode: 0
-      inWeight: 0.33333334
-      outWeight: 0.33333334
-    - serializedVersion: 3
-      time: 1
-      value: 0.40000004
-      inSlope: 0
-      outSlope: 0
-      tangentMode: 0
-      weightedMode: 0
-      inWeight: 0.33333334
-      outWeight: 0.33333334
-    m_PreInfinity: 2
-    m_PostInfinity: 2
-    m_RotationOrder: 4
-  m_springBones:
-  - {fileID: 11400086}
-  - {fileID: 11400078}
-  - {fileID: 11400076}
-  - {fileID: 11400074}
-  - {fileID: 11400082}
-  - {fileID: 11400080}
-  - {fileID: 11400072}
-  - {fileID: 11400070}
-  - {fileID: 11400068}
-  - {fileID: 11400066}
-  - {fileID: 11400042}
-  - {fileID: 11400040}
-  - {fileID: 11400038}
-  - {fileID: 11400064}
-  - {fileID: 11400062}
-  - {fileID: 11400060}
-  - {fileID: 11400058}
-  - {fileID: 11400056}
-  - {fileID: 11400054}
-  - {fileID: 11400052}
-  - {fileID: 11400050}
-  - {fileID: 11400048}
-  - {fileID: 11400046}
-  - {fileID: 11400036}
-  - {fileID: 11400034}
-  - {fileID: 11400032}
-  - {fileID: 11400044}
 --- !u!114 &35605986520559177
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -5671,7 +4796,6 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 400266}
-  - component: {fileID: 11400018}
   m_Layer: 0
   m_Name: Locator_AboveHead
   m_TagString: Untagged
@@ -5694,19 +4818,6 @@ Transform:
   m_Children: []
   m_Father: {fileID: 400152}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &11400018
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 100266}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: fcb73b690c023734fb267911061a15c6, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  radius: 0.2
 --- !u!1 &100268
 GameObject:
   m_ObjectHideFlags: 0
@@ -5716,7 +4827,6 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 400268}
-  - component: {fileID: 11400020}
   m_Layer: 0
   m_Name: Locator_UpperBody
   m_TagString: Untagged
@@ -5739,19 +4849,6 @@ Transform:
   m_Children: []
   m_Father: {fileID: 400224}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &11400020
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 100268}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: fcb73b690c023734fb267911061a15c6, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  radius: 0.1
 --- !u!1 &100270
 GameObject:
   m_ObjectHideFlags: 0
@@ -5761,7 +4858,6 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 400270}
-  - component: {fileID: 11400022}
   m_Layer: 0
   m_Name: Locator_Hips
   m_TagString: Untagged
@@ -5784,19 +4880,6 @@ Transform:
   m_Children: []
   m_Father: {fileID: 400258}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &11400022
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 100270}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: fcb73b690c023734fb267911061a15c6, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  radius: 0.08
 --- !u!1 &100272
 GameObject:
   m_ObjectHideFlags: 0
@@ -5806,7 +4889,6 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 400272}
-  - component: {fileID: 11400028}
   m_Layer: 0
   m_Name: Locator_RightUpLeg
   m_TagString: Untagged
@@ -5829,19 +4911,6 @@ Transform:
   m_Children: []
   m_Father: {fileID: 400254}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &11400028
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 100272}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: fcb73b690c023734fb267911061a15c6, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  radius: 0.06
 --- !u!1 &100274
 GameObject:
   m_ObjectHideFlags: 0
@@ -5851,7 +4920,6 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 400274}
-  - component: {fileID: 11400030}
   m_Layer: 0
   m_Name: Locator_LeftUpLeg
   m_TagString: Untagged
@@ -5874,19 +4942,6 @@ Transform:
   m_Children: []
   m_Father: {fileID: 400256}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &11400030
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 100274}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: fcb73b690c023734fb267911061a15c6, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  radius: 0.06
 --- !u!1 &100276
 GameObject:
   m_ObjectHideFlags: 0
