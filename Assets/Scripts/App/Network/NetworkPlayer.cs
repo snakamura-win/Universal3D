@@ -58,6 +58,12 @@ public class NetworkPlayer : NetworkBehaviour
     // 経路制御用
     private Queue<Vector3> _pathCorners = new();
     private Vector3 _currentTargetPos;
+    
+    // 補正用
+    private List<Vector3> _serverPathCorners = new();
+    private double _serverPathStartTime;
+    private bool _isCorrectingPath;
+
     private Vector3 _visualVelocity;
     private Vector3 _lastServerPos;
     
@@ -139,7 +145,7 @@ public class NetworkPlayer : NetworkBehaviour
         // 1. スケジューラー（時間軸）の処理
         CheckSchedule();
 
-        // 2. 移動計算（サーバーのみ）
+        // 2. 移動計算
         if (IsServer) 
         {
             ProcessMovement();
@@ -153,7 +159,15 @@ public class NetworkPlayer : NetworkBehaviour
         }
         else
         {
-            ApplyTransformSync();
+            if (IsOwner)
+            {
+                // Ownerは予測移動を行う
+                ProcessMovement();
+            }
+            else
+            {
+                ApplyTransformSync();
+            }
         }
     }
     
@@ -167,6 +181,15 @@ public class NetworkPlayer : NetworkBehaviour
             // _isMoving フラグは使わず、直接 CalculateAndSetPath を呼ぶ
             if (IsServer)
             {
+                // サーバーは移動開始時に、その詳細をOwnerへ通知して補正させる
+                if (CalculateAndSetPath(command.Destination))
+                {
+                    PathCorrectionRpc(transform.position, command.Destination, command.ScheduledStartTime);
+                }
+            }
+            else if (IsOwner)
+            {
+                // クライアント(Owner)も遅延後に予測移動を開始
                 CalculateAndSetPath(command.Destination);
             }
         }
@@ -226,6 +249,24 @@ public class NetworkPlayer : NetworkBehaviour
         });
     }
 
+    // 4. 経路補正 (Server -> Owner)
+    [Rpc(SendTo.Owner)]
+    private void PathCorrectionRpc(Vector3 startPos, Vector3 targetPos, double startTime)
+    {
+        // サーバーと同じパスを計算して保持する
+        NavMeshPath path = new NavMeshPath();
+        if (NavMesh.CalculatePath(startPos, targetPos, NavMesh.AllAreas, path))
+        {
+            _serverPathCorners.Clear();
+            foreach (var corner in path.corners)
+            {
+                _serverPathCorners.Add(corner);
+            }
+            _serverPathStartTime = startTime;
+            _isCorrectingPath = true;
+        }
+    }
+
     // yは考慮しない (回転用)
     private Vector3 GetLookDirection()
     {
@@ -271,6 +312,20 @@ public class NetworkPlayer : NetworkBehaviour
             Quaternion targetRot = Quaternion.LookRotation(lookDir.normalized);
             transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, Time.deltaTime * rotationSpeed);
         }
+
+        // --- 経路補正ロジック ---
+        if (IsOwner && !IsServer && _isCorrectingPath)
+        {
+            // 1. 経過時間を計算 (現在時刻 - サーバーでの開始時刻)
+            double elapsed = NetworkManager.ServerTime.Time - _serverPathStartTime;
+            
+            // 2. サーバーパス上での「あるべき位置」を計算
+            Vector3 idealPos = CalculatePointOnPath(_serverPathCorners, (float)elapsed * moveSpeed);
+
+            // 3. 現在位置を理想位置に向けて滑らかに補正 (Lerpで徐々に寄せる)
+            // 係数を小さくすることで、急なワープではなく「軌道修正」のような動きになる
+            transform.position = Vector3.Lerp(transform.position, idealPos, Time.deltaTime * 2.0f);
+        }
     }
 
     private bool CalculateAndSetPath(Vector3 destination)
@@ -283,6 +338,9 @@ public class NetworkPlayer : NetworkBehaviour
             for (int i = 1; i < path.corners.Length; i++) _pathCorners.Enqueue(path.corners[i]);
             if (_pathCorners.Count > 0) _currentTargetPos = _pathCorners.Dequeue();
             
+            // 新しいパスが設定されたら、古い補正は一旦リセットしても良いが、
+            // サーバーからのRPCが届くまでは前の補正が有効な場合もあるため、ここでは維持またはRPC受信時に上書きされる。
+            
             return true;
         }
         return false;
@@ -294,6 +352,35 @@ public class NetworkPlayer : NetworkBehaviour
         Vector3 dist = _currentTargetPos - transform.position;
         dist.y = 0;
         return _pathCorners.Count > 0 || (dist.magnitude > stopDistance);
+    }
+
+    // パス上の距離に応じた座標を返すヘルパー
+    private Vector3 CalculatePointOnPath(List<Vector3> corners, float distanceToTravel)
+    {
+        if (corners == null || corners.Count == 0) return transform.position;
+        if (corners.Count == 1) return corners[0];
+
+        float remainingDist = distanceToTravel;
+        
+        // パスの各区間を走査
+        for (int i = 0; i < corners.Count - 1; i++)
+        {
+            Vector3 start = corners[i];
+            Vector3 end = corners[i + 1];
+            float segDist = Vector3.Distance(start, end);
+
+            if (remainingDist <= segDist)
+            {
+                // この区間内に目標点がある
+                Vector3 dir = (end - start).normalized;
+                return start + dir * remainingDist;
+            }
+
+            remainingDist -= segDist;
+        }
+
+        // 距離がパス全長を超えている場合は終点を返す
+        return corners[corners.Count - 1];
     }
 
     private void UpdateServerState()
