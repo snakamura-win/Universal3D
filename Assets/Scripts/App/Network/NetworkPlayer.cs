@@ -1,8 +1,6 @@
-using System;
 using System.Collections.Generic;
 using Cysharp.Threading.Tasks;
 using R3;
-using Unity.Cinemachine;
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.AI;
@@ -25,11 +23,18 @@ public struct CharacterState : INetworkSerializable
     }
 }
 
+public struct MoveCommand
+{
+    public Vector3 Destination;
+    public double ScheduledStartTime;
+}
+
 [RequireComponent(typeof(PlayerInput))] // Input Systemのコンポーネントを必須に
 public class NetworkPlayer : NetworkBehaviour
 {
     [Header("Movement Settings")]
     [SerializeField] private float moveSpeed = 5f;
+    [SerializeField] private float inputDelay = 0.1f; // 100msの入力遅延
     [SerializeField] private float rotationSpeed = 15f;
     [SerializeField] private float stopDistance = 0.1f;
     [SerializeField] private float interpolationTime = 0.08f;
@@ -39,6 +44,10 @@ public class NetworkPlayer : NetworkBehaviour
     private readonly SerializableReactiveProperty<CharacterState> _stateRP = new ();
     public ReadOnlyReactiveProperty<CharacterState> OnStateChanged => _stateRP;
     public CharacterState CurrentState => _stateRP.Value;
+
+    // スケジュールを管理するキュー
+    private readonly Queue<MoveCommand> _inputQueue = new();
+    private Vector3 _pendingDestination;
 
     // Input System
     private PlayerInputActions _inputActions;
@@ -90,28 +99,6 @@ public class NetworkPlayer : NetworkBehaviour
             .AddTo(_disposables);
         }
 
-        if (IsOwner)
-        {
-            // 1. シーン内の CinemachineCamera を探す
-            var vcam = GameObject.FindAnyObjectByType<CinemachineCamera>();
-
-            if (vcam != null)
-            {
-                // 2. 自分の Transform を追跡対象に設定
-                // v3 では Target.TrackingTarget を使います
-                vcam.Target.TrackingTarget = this.transform;
-                
-                // もし Rotation Control を使っていて、自分を常に向いてほしい場合はこちらも設定
-                // vcam.Target.LookAtTarget = this.transform; 
-
-                Debug.Log($"[Camera] {gameObject.name} をカメラターゲットに設定しました。");
-            }
-            else
-            {
-                Debug.LogWarning("[Camera] シーン内に CinemachineCamera が見つかりませんでした。");
-            }
-        }
-
         // 初期値の適用
         _lastServerPos = transform.position;
         _currentTargetPos = transform.position;
@@ -141,22 +128,33 @@ public class NetworkPlayer : NetworkBehaviour
 
     private void Update()
     {
-        // 物理・座標移動ロジック
-        // Serverのみが移動計算を行う (Server Authoritative)
+        // 1. スケジューラー（時間軸）の処理
+        CheckSchedule();
+
+        // 2. 移動計算（サーバーのみ）
         if (IsServer) 
         {
             ProcessMovement();
-        }
-        
-        // サーバーによるステート確定と同期
-        if (IsServer) 
-        {
             UpdateServerState();
         }
         else
         {
-            // クライアント側の座標補間（見た目のみ）
             ApplyTransformSync();
+        }
+    }
+    
+    private void CheckSchedule()
+    {
+        while (_inputQueue.Count > 0 && NetworkManager.ServerTime.Time >= _inputQueue.Peek().ScheduledStartTime)
+        {
+            var command = _inputQueue.Dequeue();
+            
+            // パスが生成できた場合のみ、新しい目的地に向かい始める
+            // _isMoving フラグは使わず、直接 CalculateAndSetPath を呼ぶ
+            if (IsServer)
+            {
+                CalculateAndSetPath(command.Destination);
+            }
         }
     }
 
@@ -183,10 +181,35 @@ public class NetworkPlayer : NetworkBehaviour
         var ray = _mainCamera.ScreenPointToRay(screenPosition);
         if (Physics.Raycast(ray, out var hit))
         {
-            // スクリーンがクリックされたのでサーバー側へ通知.
-            RequestMoveRpc(hit.point);
+            double currentServerTime = NetworkManager.ServerTime.Time;
+            
+            // サーバーへ通知
+            RequestMoveRpc(hit.point, currentServerTime);
+
+            // 自身もキューに積む
+            EnqueueMove(hit.point, currentServerTime + inputDelay);
         }
         await UniTask.CompletedTask;
+    }
+
+    // 2. 通信 (RPC)
+    [Rpc(SendTo.Server)]
+    private void RequestMoveRpc(Vector3 destination, double clientInputTime)
+    {
+        double targetStartTime = clientInputTime + inputDelay;
+        
+        // サーバー側でもキューに積む
+        EnqueueMove(destination, targetStartTime);
+    }
+
+    // 3. キューへの蓄積
+    private void EnqueueMove(Vector3 destination, double startTime)
+    {
+        _inputQueue.Enqueue(new MoveCommand 
+        { 
+            Destination = destination, 
+            ScheduledStartTime = startTime 
+        });
     }
 
     // yは考慮しない (回転用)
@@ -199,7 +222,7 @@ public class NetworkPlayer : NetworkBehaviour
 
     private void ProcessMovement()
     {
-        if (!IsMoving()) return;
+        if (!IsActuallyMoving()) return;
 
         // 現在地とターゲットのベクトル (3D)
         Vector3 moveVector = _currentTargetPos - transform.position;
@@ -236,22 +259,6 @@ public class NetworkPlayer : NetworkBehaviour
         }
     }
 
-    private bool IsMoving()
-    {
-        // 現在地とターゲットの水平距離
-        Vector3 dist = _currentTargetPos - transform.position;
-        dist.y = 0;
-        
-        return _pathCorners.Count > 0 || (dist.magnitude > stopDistance);
-    }
-
-    [Rpc(SendTo.Server)]
-    private void RequestMoveRpc(Vector3 destination)
-    {
-        // サーバー側での経路計算とバリデーション
-        CalculateAndSetPath(destination);
-    }
-
     private bool CalculateAndSetPath(Vector3 destination)
     {
         NavMeshPath path = new NavMeshPath();
@@ -267,24 +274,28 @@ public class NetworkPlayer : NetworkBehaviour
         return false;
     }
 
+    private bool IsActuallyMoving()
+    {
+        // 物理的な判定に一本化
+        Vector3 dist = _currentTargetPos - transform.position;
+        dist.y = 0;
+        return _pathCorners.Count > 0 || (dist.magnitude > stopDistance);
+    }
+
     private void UpdateServerState()
     {
-        var moving = IsMoving();
+        // 現在の座標とターゲットの距離、およびパスの残りがあるかで「移動中」を判定
+        bool moving = IsActuallyMoving();
 
-        var newState = new CharacterState
+        _networkState.Value = new CharacterState
         {
             Position = transform.position,
             Forward = transform.forward,
-            IsMoving = moving,
+            IsMoving = moving, // クライアントはこの値を見てアニメーションを切り替える
             Speed = moving ? 1.0f : 0.0f
         };
-
-        _networkState.Value = newState;
-
-        // サーバー自身はOnValueChangedが発火しないため直接更新.
-        _stateRP.Value = newState;
+        _stateRP.Value = _networkState.Value;
     }
-
     private void ApplyTransformSync()
     {
         // Serverでない(Hostでない)場合は送られてきた_lastServerPosを元に移動.

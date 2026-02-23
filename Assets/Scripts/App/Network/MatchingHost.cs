@@ -174,7 +174,7 @@ public class MatchingHost : MonoBehaviour
             {
                 // サーバー側のロードシーンを待つ.
                 // シーンロード時にトークンがキャンセルされるのでそちらで終了.
-                await UniTask.Delay(TimeSpan.FromSeconds(5), cancellationToken: ct);
+                await UniTask.Delay(TimeSpan.FromSeconds(30), cancellationToken: ct);
             }
         }
     }

@@ -1,5 +1,6 @@
 using UnityEngine;
 using R3;
+using Unity.Cinemachine;
 
 public class PlayerVisuals : MonoBehaviour
 {
@@ -26,6 +27,28 @@ public class PlayerVisuals : MonoBehaviour
             model.transform.localRotation = Quaternion.identity;
             
             _animator = model.GetComponent<Animator>();
+        }
+
+        if (_networkPlayer.IsOwner)
+        {
+            // 1. シーン内の CinemachineCamera を探す
+            var vcam = GameObject.FindAnyObjectByType<CinemachineCamera>();
+
+            if (vcam != null)
+            {
+                // 2. 自分の Transform を追跡対象に設定
+                // v3 では Target.TrackingTarget を使います
+                vcam.Target.TrackingTarget = _networkPlayer.transform;
+                
+                // もし Rotation Control を使っていて、自分を常に向いてほしい場合はこちらも設定
+                // vcam.Target.LookAtTarget = this.transform; 
+
+                Debug.Log($"[Camera] {gameObject.name} をカメラターゲットに設定しました。");
+            }
+            else
+            {
+                Debug.LogWarning("[Camera] シーン内に CinemachineCamera が見つかりませんでした。");
+            }
         }
     }
 
