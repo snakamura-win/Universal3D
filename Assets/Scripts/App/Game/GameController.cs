@@ -40,6 +40,7 @@ public class GameController : MonoSingleton<GameController>
     {
         if ( _spawnPoint.Count > temaNo )
         {
+            temaNo = 0; // テストしやすいように一旦0をいれておく.
             return _spawnPoint[temaNo];
         }
 
