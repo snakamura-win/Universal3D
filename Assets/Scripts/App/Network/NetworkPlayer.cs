@@ -9,6 +9,7 @@ using UnityEngine.InputSystem;
 // プレイヤーの同期用構造体.
 public struct CharacterState : INetworkSerializable
 {
+    public double Timestamp;
     public Vector3 Position;
     public Vector3 Forward;
     public bool IsMoving;
@@ -16,6 +17,7 @@ public struct CharacterState : INetworkSerializable
 
     public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
     {
+        serializer.SerializeValue(ref Timestamp);
         serializer.SerializeValue(ref Position);
         serializer.SerializeValue(ref Forward);
         serializer.SerializeValue(ref IsMoving);
@@ -62,6 +64,12 @@ public class NetworkPlayer : NetworkBehaviour
     [SerializeField]
     private PlayerVisuals _playerVisuals;
     public PlayerVisuals PlayerVisuals => _playerVisuals;
+
+    private float _serverTickTimer = 0f;
+    // 1秒間に20回送信する (50ミリ秒に1回)
+    private const float ServerTickRate = 1f / 20f;
+
+    private CharacterState _lastSentState;
 
     private void Awake()
     {
@@ -135,7 +143,13 @@ public class NetworkPlayer : NetworkBehaviour
         if (IsServer) 
         {
             ProcessMovement();
-            UpdateServerState();
+
+            _serverTickTimer += Time.unscaledDeltaTime;
+            if (_serverTickTimer >= ServerTickRate)
+            {
+                _serverTickTimer -= ServerTickRate; //　タイマーをリセット.
+                UpdateServerState();
+            }
         }
         else
         {
@@ -284,18 +298,31 @@ public class NetworkPlayer : NetworkBehaviour
 
     private void UpdateServerState()
     {
-        // 現在の座標とターゲットの距離、およびパスの残りがあるかで「移動中」を判定
         bool moving = IsActuallyMoving();
-
-        _networkState.Value = new CharacterState
+        var currentState = new CharacterState
         {
+            Timestamp = NetworkManager.ServerTime.Time,
             Position = transform.position,
             Forward = transform.forward,
-            IsMoving = moving, // クライアントはこの値を見てアニメーションを切り替える
-            Speed = moving ? 1.0f : 0.0f
+            IsMoving = moving,
+            Speed = moving ? 1.0f : 0.0f,
         };
-        _stateRP.Value = _networkState.Value;
+
+        // 状態が変化したか (移動→停止、停止→移動)
+        var hasStateChanged = currentState.IsMoving != _lastSentState.IsMoving;
+        // 移動中に、位置か回転が大きく変化したか
+        var hasTransformChanged = currentState.IsMoving && 
+                                  (Vector3.Distance(currentState.Position, _lastSentState.Position) > 0.01f ||
+                                   Quaternion.Angle(Quaternion.LookRotation(currentState.Forward), Quaternion.LookRotation(_lastSentState.Forward)) > 1.0f);
+
+        // 状態が変化したか、移動中に大きな変化があった場合のみ送信
+        if (hasStateChanged || hasTransformChanged)
+        {
+            _networkState.Value = currentState;
+            _lastSentState = currentState;
+        }
     }
+    
     private void ApplyTransformSync()
     {
         // Serverでない(Hostでない)場合は送られてきた_lastServerPosを元に移動.
