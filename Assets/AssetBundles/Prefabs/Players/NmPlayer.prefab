@@ -78,6 +78,9 @@ MonoBehaviour:
   rotationSpeed: 15
   stopDistance: 0.1
   interpolationTime: 0.08
+  correctionSpeed: 1
+  teleportThreshold: 5
+  inputDelay: 0.1
   _playerVisuals: {fileID: 104485251007791253}
 --- !u!114 &279103617359137061
 MonoBehaviour:
