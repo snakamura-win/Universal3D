@@ -322,9 +322,31 @@ public class NetworkPlayer : NetworkBehaviour
             // 2. サーバーパス上での「あるべき位置」を計算
             Vector3 idealPos = CalculatePointOnPath(_serverPathCorners, (float)elapsed * moveSpeed);
 
-            // 3. 現在位置を理想位置に向けて滑らかに補正 (Lerpで徐々に寄せる)
-            // 係数を小さくすることで、急なワープではなく「軌道修正」のような動きになる
-            transform.position = Vector3.Lerp(transform.position, idealPos, Time.deltaTime * 2.0f);
+            // 3. 補正計算: 位置そのものではなく、経路（ライン）に乗せるような補正を行う
+            Vector3 drift = idealPos - transform.position;
+
+            // 進行方向（移動ベクトル）
+            Vector3 forwardDir = moveVector.normalized;
+            if (forwardDir.sqrMagnitude < 0.001f) forwardDir = transform.forward;
+
+            // ズレを「進行方向成分(前後)」と「垂直成分(横)」に分解
+            float dot = Vector3.Dot(drift, forwardDir);
+            Vector3 longitudinalComponent = forwardDir * dot;
+            Vector3 lateralComponent = drift - longitudinalComponent;
+
+            // 補正ベクトル
+            Vector3 correction = Vector3.zero;
+
+            // A. 横方向のズレ（経路からの逸脱）はしっかり補正して、サーバーのラインに乗せる
+            correction += lateralComponent * 5.0f * Time.deltaTime; 
+
+            // B. 前後方向のズレ: 遅れている場合のみ加速し、進みすぎている場合（巻き戻り）は無視する
+            if (dot > 0)
+            {
+                correction += longitudinalComponent * 2.0f * Time.deltaTime;
+            }
+
+            transform.position += correction;
         }
     }
 
@@ -339,8 +361,8 @@ public class NetworkPlayer : NetworkBehaviour
             if (_pathCorners.Count > 0) _currentTargetPos = _pathCorners.Dequeue();
             
             // 新しいパスが設定されたら、古い補正は一旦リセットしても良いが、
-            // サーバーからのRPCが届くまでは前の補正が有効な場合もあるため、ここでは維持またはRPC受信時に上書きされる。
-            
+            // 古いパスへの補正が働かないようにリセットする
+            _isCorrectingPath = false;
             return true;
         }
         return false;
