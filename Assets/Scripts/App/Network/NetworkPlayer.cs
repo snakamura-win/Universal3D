@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Cysharp.Threading.Tasks;
 using R3;
@@ -40,6 +41,7 @@ public class NetworkPlayer : NetworkBehaviour
     [SerializeField] private float interpolationTime = 0.08f;
     [SerializeField] private float correctionSpeed = 1.0f; // サーバー位置への補正速度
     [SerializeField] private float teleportThreshold = 5.0f; // 強制同期する距離の閾値
+    [SerializeField] private float inputDelay = 0.1f; // 入力遅延時間
 
     private readonly CompositeDisposable _disposables = new();
     private readonly NetworkVariable<CharacterState> _networkState = new(writePerm: NetworkVariableWritePermission.Server);
@@ -236,25 +238,31 @@ public class NetworkPlayer : NetworkBehaviour
         var ray = _mainCamera.ScreenPointToRay(screenPosition);
         if (Physics.Raycast(ray, out var hit))
         {
+            // 入力遅延 (Input Delay)
+            if (inputDelay > 0f)
+            {
+                await UniTask.Delay(TimeSpan.FromSeconds(inputDelay), cancellationToken: this.GetCancellationTokenOnDestroy());
+            }
+
             // 1. 先行予測: クライアント・ホスト共に即座に経路計算して移動開始
             bool hasPath = CalculateAndSetPath(hit.point);
 
-            _localStartTime = NetworkManager.ServerTime.Time;
-
-            if (IsServer)
+            if (hasPath)
             {
-                // Hostの場合はRPCを送らず直接値を更新して二重実行を防ぐ
-                if (hasPath)
+                _localStartTime = NetworkManager.ServerTime.Time;
+
+                if (IsServer)
                 {
+                    // Hostの場合はRPCを送らず直接値を更新して二重実行を防ぐ
                     _netStartPosition = transform.position;
                     _netTargetPosition = hit.point;
                     _netStartTime = NetworkManager.ServerTime.Time;
                 }
-            }
-            else
-            {
-                // 2. クライアントの場合: サーバー側へ通知
-                RequestMoveRpc(hit.point);
+                else
+                {
+                    // 2. クライアントの場合: サーバー側へ通知
+                    RequestMoveRpc(hit.point);
+                }
             }
         }
         await UniTask.CompletedTask;
