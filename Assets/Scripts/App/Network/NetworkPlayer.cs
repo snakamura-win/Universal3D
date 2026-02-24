@@ -41,12 +41,15 @@ public class NetworkPlayer : NetworkBehaviour
     [SerializeField] private float rotationSpeed = 15f;
     [SerializeField] private float stopDistance = 0.1f;
     [SerializeField] private float interpolationTime = 0.08f;
+    [SerializeField] private float interpolationDelay = 0.5f;
 
     private readonly CompositeDisposable _disposables = new();
     private readonly NetworkVariable<CharacterState> _networkState = new(writePerm: NetworkVariableWritePermission.Server);
     private readonly SerializableReactiveProperty<CharacterState> _stateRP = new ();
     public ReadOnlyReactiveProperty<CharacterState> OnStateChanged => _stateRP;
     public CharacterState CurrentState => _stateRP.Value;
+
+    private readonly List<CharacterState> _stateBuffer = new();
 
     // スケジュールを管理するキュー
     private readonly Queue<MoveCommand> _inputQueue = new();
@@ -83,6 +86,7 @@ public class NetworkPlayer : NetworkBehaviour
 
     public override void OnNetworkSpawn()
     {
+        _stateBuffer.Clear();
         _stateRP.Value = _networkState.Value;
         _networkState.OnValueChanged += (prev, next) =>
         {
@@ -94,6 +98,7 @@ public class NetworkPlayer : NetworkBehaviour
             {
                 // サーバー側で計算したPositionを受け取る.
                 _lastServerPos = state.Position;
+                _stateBuffer.Add(state);
             })
             .AddTo(_disposables);
 
@@ -141,7 +146,7 @@ public class NetworkPlayer : NetworkBehaviour
     private void Update()
     {
         // 1. スケジューラー（時間軸）の処理
-        CheckSchedule();
+        var isServerMove = CheckSchedule();
 
         // 2. 移動計算
         if (IsServer) 
@@ -149,7 +154,7 @@ public class NetworkPlayer : NetworkBehaviour
             ProcessMovement();
 
             _serverTickTimer += Time.unscaledDeltaTime;
-            if (_serverTickTimer >= ServerTickRate)
+            if (_serverTickTimer >= ServerTickRate || isServerMove)
             {
                 _serverTickTimer -= ServerTickRate; //　タイマーをリセット.
                 UpdateServerState();
@@ -169,8 +174,9 @@ public class NetworkPlayer : NetworkBehaviour
         }
     }
     
-    private void CheckSchedule()
+    private bool CheckSchedule()
     {
+        var isServerMove = false;
         while (_inputQueue.Count > 0 && NetworkManager.ServerTime.Time >= _inputQueue.Peek().ScheduledStartTime)
         {
             var command = _inputQueue.Dequeue();
@@ -184,6 +190,7 @@ public class NetworkPlayer : NetworkBehaviour
                 {
                     var clientStartTime = command.ScheduledStartTime;
                     PathCorrectionRpc(transform.position, command.Destination, NetworkManager.ServerTime.Time, clientStartTime);
+                    isServerMove = true;
                 }
             }
             else if (IsOwner)
@@ -192,6 +199,8 @@ public class NetworkPlayer : NetworkBehaviour
                 CalculateAndSetPath(command.Destination);
             }
         }
+
+        return isServerMove;
     }
 
     // Input Systemからのコールバック
@@ -471,26 +480,84 @@ public class NetworkPlayer : NetworkBehaviour
                                   (Vector3.Distance(currentState.Position, _lastSentState.Position) > 0.01f ||
                                    Quaternion.Angle(Quaternion.LookRotation(currentState.Forward), Quaternion.LookRotation(_lastSentState.Forward)) > 1.0f);
 
+        // 移動開始の精度を上げたいので移動キューが積まれている場合も更新する.
+        var hasEnqueue = _inputQueue.Count > 0;
+
         // 状態が変化したか、移動中に大きな変化があった場合のみ送信
-        if (hasStateChanged || hasTransformChanged)
+        if (hasEnqueue || hasStateChanged || hasTransformChanged)
         {
             _networkState.Value = currentState;
+            _networkState.SetDirty(true);
             _lastSentState = currentState;
         }
     }
     
     private void ApplyTransformSync()
     {
-        // Serverでない(Hostでない)場合は送られてきた_lastServerPosを元に移動.
+        // Serverでない(Hostでない)場合はバッファリングで補正をかける.
         if (!IsServer)
         {
-            transform.position = Vector3.SmoothDamp(transform.position, _lastServerPos, ref _visualVelocity, interpolationTime);
+            double renderTime = NetworkManager.ServerTime.Time - interpolationDelay;
 
-            Vector3 forward = _networkState.Value.Forward;
-            if (forward.sqrMagnitude > 0.001f)
+            // バッファが空なら何もしない
+            if (_stateBuffer.Count == 0) return;
+
+            // バッファの最も古いデータよりもさらに過去の時間を要求している場合 (初期化直後など)
+            // またはデータが1つしかない場合
+            if (_stateBuffer[0].Timestamp > renderTime || _stateBuffer.Count == 1)
             {
-                Quaternion targetRot = Quaternion.LookRotation(forward);
-                transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, Time.deltaTime * rotationSpeed);
+                var state = _stateBuffer[0];
+                transform.position = state.Position;
+                if (state.Forward.sqrMagnitude > 0.001f)
+                {
+                    transform.rotation = Quaternion.LookRotation(state.Forward);
+                }
+                return;
+            }
+
+            // 範囲検索
+            for (int i = 0; i < _stateBuffer.Count - 1; i++)
+            {
+                if (_stateBuffer[i].Timestamp <= renderTime && _stateBuffer[i + 1].Timestamp >= renderTime)
+                {
+                    CharacterState lhs = _stateBuffer[i];
+                    CharacterState rhs = _stateBuffer[i + 1];
+
+                    // 補間係数
+                    double range = rhs.Timestamp - lhs.Timestamp;
+                    float t = 0f;
+                    if (range > 0.0001)
+                    {
+                        t = (float)((renderTime - lhs.Timestamp) / range);
+                    }
+
+                    transform.position = Vector3.Lerp(lhs.Position, rhs.Position, t);
+
+                    if (lhs.Forward.sqrMagnitude > 0.001f && rhs.Forward.sqrMagnitude > 0.001f)
+                    {
+                        Quaternion lhsRot = Quaternion.LookRotation(lhs.Forward);
+                        Quaternion rhsRot = Quaternion.LookRotation(rhs.Forward);
+                        transform.rotation = Quaternion.Slerp(lhsRot, rhsRot, t);
+                    }
+
+                    // 使い終わった古いバッファを削除
+                    if (i > 0)
+                    {
+                        _stateBuffer.RemoveRange(0, i);
+                    }
+                    return;
+                }
+            }
+
+            // 未来のデータがない場合は最新に寄せる
+            {
+                var state = _stateBuffer[_stateBuffer.Count - 1];
+                transform.position = Vector3.Lerp(transform.position, state.Position, Time.deltaTime * 10f);
+                if (state.Forward.sqrMagnitude > 0.001f)
+                {
+                    Quaternion targetRot = Quaternion.LookRotation(state.Forward);
+                    transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, Time.deltaTime * rotationSpeed);
+                }
             }
         }
     }
