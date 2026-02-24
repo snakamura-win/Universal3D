@@ -185,7 +185,8 @@ public class NetworkPlayer : NetworkBehaviour
                 // サーバーは移動開始時に、その詳細をOwnerへ通知して補正させる
                 if (CalculateAndSetPath(command.Destination))
                 {
-                    PathCorrectionRpc(transform.position, command.Destination, NetworkManager.ServerTime.Time);
+                    var clientStartTime = command.ScheduledStartTime;
+                    PathCorrectionRpc(transform.position, command.Destination, NetworkManager.ServerTime.Time, clientStartTime);
                 }
             }
             else if (IsOwner)
@@ -214,16 +215,12 @@ public class NetworkPlayer : NetworkBehaviour
         RequestPathUpdate(mousePosition).Forget();
     }
 
-    private double startMoveTime = 0;
-
     private async UniTaskVoid RequestPathUpdate(Vector2 screenPosition)
     {
         var ray = _mainCamera.ScreenPointToRay(screenPosition);
         if (Physics.Raycast(ray, out var hit))
         {
             double currentServerTime = NetworkManager.ServerTime.Time;
-
-            startMoveTime = currentServerTime + inputDelay;
             
             // サーバーへ通知
             RequestMoveRpc(hit.point, currentServerTime);
@@ -243,9 +240,7 @@ public class NetworkPlayer : NetworkBehaviour
     {
         double targetStartTime = clientInputTime + inputDelay;
 
-        // if( targetStartTime < NetworkManager.ServerTime.Time )
         {
-            // inputDelayよりもパケット遅延が大きい場合はログをだす.
             var diff = NetworkManager.ServerTime.Time - targetStartTime;
             Debug.Log($"<color=red>input delay over diff:{diff}</color>");
         }
@@ -266,16 +261,16 @@ public class NetworkPlayer : NetworkBehaviour
 
     // 4. 経路補正 (Server -> Owner)
     [Rpc(SendTo.Owner)]
-    private void PathCorrectionRpc(Vector3 startPos, Vector3 targetPos, double startTime)
+    private void PathCorrectionRpc(Vector3 startPos, Vector3 targetPos, double startServerTime, double startClientTime)
     {
         if (!IsOwner) return;
 
         // クライアントが移動を始めてからRPCが届くまでの時間差.
-        var diffLocal = NetworkManager.ServerTime.Time - startMoveTime;
+        var diffLocal = NetworkManager.ServerTime.Time - startClientTime;
         // サーバーが移動を始めてからRPCが届くまでの時間差.
-        var diffServer = NetworkManager.ServerTime.Time - startTime;
+        var diffServer = NetworkManager.ServerTime.Time - startServerTime;
         // サーバーとクライアントで移動始めた時間差.
-        var diff = startTime - startMoveTime;
+        var diff = startServerTime - startClientTime;
         Debug.Log($"<color=green>PathRpc local:{diffLocal} server:{diffServer} diff:{diff}</color>");
 
         // --- 経路補正ロジック ---
@@ -293,7 +288,7 @@ public class NetworkPlayer : NetworkBehaviour
                 {
                     _serverPathCorners.Add(corner);
                 }
-                _serverPathStartTime = startTime;
+                _serverPathStartTime = startServerTime;
             
                 // 1. 経過時間を計算 (現在時刻 - サーバーでの開始時刻)
                 double elapsed = NetworkManager.ServerTime.Time - _serverPathStartTime;
@@ -445,6 +440,20 @@ public class NetworkPlayer : NetworkBehaviour
 
         // 距離がパス全長を超えている場合は終点を返す
         return corners[corners.Count - 1];
+    }
+
+    private float CalculatePathLength(List<Vector3> corners)
+    {
+        var pathLength = 0f;
+        // パスの各区間を走査
+        for (int i = 0; i < corners.Count - 1; i++)
+        {
+            Vector3 start = corners[i];
+            Vector3 end = corners[i + 1];
+            pathLength += Vector3.Distance(start, end);
+        }
+
+        return pathLength;
     }
 
     private void UpdateServerState()
