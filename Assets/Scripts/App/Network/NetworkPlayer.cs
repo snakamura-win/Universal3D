@@ -3,7 +3,6 @@ using System.Linq;
 using Cysharp.Threading.Tasks;
 using R3;
 using Unity.Netcode;
-using Unity.VisualScripting;
 using UnityEngine;
 using UnityEngine.AI;
 using UnityEngine.InputSystem;
@@ -51,7 +50,6 @@ public class NetworkPlayer : NetworkBehaviour
 
     // スケジュールを管理するキュー
     private readonly Queue<MoveCommand> _inputQueue = new();
-    private Vector3 _pendingDestination;
 
     // Input System
     private PlayerInputActions _inputActions;
@@ -63,7 +61,6 @@ public class NetworkPlayer : NetworkBehaviour
     
     // 補正用
     private List<Vector3> _serverPathCorners = new();
-    private double _serverPathStartTime;
 
     private Vector3 _visualVelocity;
     private Vector3 _lastServerPos;
@@ -288,10 +285,9 @@ public class NetworkPlayer : NetworkBehaviour
                 {
                     _serverPathCorners.Add(corner);
                 }
-                _serverPathStartTime = startServerTime;
             
                 // 1. 経過時間を計算 (現在時刻 - サーバーでの開始時刻)
-                double elapsed = NetworkManager.ServerTime.Time - _serverPathStartTime;
+                double elapsed = NetworkManager.ServerTime.Time - startServerTime;
                 
                 // 2. ローカルとサーバーの時間差を考慮したいま0.1秒後にいるべき位置.
                 // このdiffを考慮しないとクライアントが先行で動いた分移動すべき点が巻き戻ってしまう.
