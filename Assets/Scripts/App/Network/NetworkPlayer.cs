@@ -319,6 +319,14 @@ public class NetworkPlayer : NetworkBehaviour
     {
         Vector3 direction = (_currentTargetPos - transform.position);
         direction.y = 0f;
+
+        // ターゲットとの水平距離が近すぎる場合は方向なしとみなす
+        // 距離が 0.1m（10cm）以下の時は、向きを更新させない
+        if (direction.magnitude < 0.1f) 
+        {
+            return Vector3.zero;
+        }
+
         return direction;
     }
 
@@ -341,10 +349,14 @@ public class NetworkPlayer : NetworkBehaviour
                 _currentTargetPos = _pathCorners.Dequeue();
                 // 新しいターゲットへ向かうためにベクトルを再計算
                 moveVector = _currentTargetPos - transform.position;
+                Debug.Log($"NewTargetPath:{_currentTargetPos} pathCount:{_pathCorners.Count}");
+
             }
             else
             {
                 // 最終地点に到達
+                transform.position = _currentTargetPos;
+                Debug.Log($"ArrivalPath:{_currentTargetPos}");
                 return;
             }
         }
@@ -357,7 +369,16 @@ public class NetworkPlayer : NetworkBehaviour
         if (lookDir.sqrMagnitude > 0.001f)
         {
             Quaternion targetRot = Quaternion.LookRotation(lookDir.normalized);
+
+            // 現在の回転をY軸の角度（0～360度）として取得
+            float currentY = transform.eulerAngles.y;
+            // 目標とする回転のY軸の角度を取得
+            float targetY = targetRot.eulerAngles.y;
+
             transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, Time.deltaTime * rotationSpeed);
+
+            
+            Debug.Log($"Current Y: {currentY:F2} | Target Y: {targetY:F2} Update Y:{transform.eulerAngles.y} p:{transform.position} t:{_currentTargetPos} c:{OwnerClientId}");
         }
     }
 
