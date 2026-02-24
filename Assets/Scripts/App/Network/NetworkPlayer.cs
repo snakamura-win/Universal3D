@@ -187,6 +187,18 @@ public class NetworkPlayer : NetworkBehaviour
             // _isMoving フラグは使わず、直接 CalculateAndSetPath を呼ぶ
             if (IsServer)
             {
+                var diff = NetworkManager.ServerTime.Time - command.ScheduledStartTime;
+                if (diff > 0f)
+                {
+                    // input Delayに間に合わなかった.
+                    Debug.Log($"<color=red>input delay over diff:{diff}</color>");
+                }
+                else
+                {
+                    // input Delayに間に合った.
+                    Debug.Log($"<color=green>input delay fast diff:{-diff}</color>");
+                }
+
                 // サーバーは移動開始時に、その詳細をOwnerへ通知して補正させる
                 if (CalculateAndSetPath(command.Destination))
                 {
@@ -258,13 +270,11 @@ public class NetworkPlayer : NetworkBehaviour
     [Rpc(SendTo.Server)]
     private void RequestMoveRpc(Vector3 destination, double clientInputTime)
     {
-        double targetStartTime = clientInputTime + inputDelay;
+        // クライアントがRPCを叩いてから届くまでの時間.
+        Debug.LogWarning($"RequestMoveRpc diff:{NetworkManager.ServerTime.Time-clientInputTime}");
 
-        {
-            var diff = NetworkManager.ServerTime.Time - targetStartTime;
-            Debug.Log($"<color=red>input delay over diff:{diff}</color>");
-        }
-        
+        double targetStartTime = clientInputTime + inputDelay;
+       
         // サーバー側でもキューに積む
         EnqueueMove(destination, targetStartTime);
     }
