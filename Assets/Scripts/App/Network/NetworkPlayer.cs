@@ -51,8 +51,6 @@ public class NetworkPlayer : NetworkBehaviour
     public ReadOnlyReactiveProperty<CharacterState> OnStateChanged => _stateRP;
     public CharacterState CurrentState => _stateRP.Value;
 
-    private readonly List<CharacterState> _stateBuffer = new();
-
     // スケジュールを管理するキュー
     private readonly Queue<MoveCommand> _inputQueue = new();
 
@@ -67,7 +65,6 @@ public class NetworkPlayer : NetworkBehaviour
     // 補正用
     private List<Vector3> _serverPathCorners = new();
 
-    private Vector3 _visualVelocity;
     private Vector3 _lastServerPos;
     
     [SerializeField]
@@ -86,9 +83,10 @@ public class NetworkPlayer : NetworkBehaviour
         _mainCamera = Camera.main;
     }
 
+    private double _startClientTime;
+
     public override void OnNetworkSpawn()
     {
-        _stateBuffer.Clear();
         _stateRP.Value = _networkState.Value;
         _networkState.OnValueChanged += (prev, next) =>
         {
@@ -100,7 +98,6 @@ public class NetworkPlayer : NetworkBehaviour
             {
                 // サーバー側で計算したPositionを受け取る.
                 _lastServerPos = state.Position;
-                _stateBuffer.Add(state);
             })
             .AddTo(_disposables);
 
@@ -148,7 +145,7 @@ public class NetworkPlayer : NetworkBehaviour
     private void Update()
     {
         // 1. スケジューラー（時間軸）の処理
-        var isServerMove = CheckSchedule();
+        CheckSchedule();
 
         // 2. 移動計算
         if (IsServer) 
@@ -156,7 +153,7 @@ public class NetworkPlayer : NetworkBehaviour
             ProcessMovement();
 
             _serverTickTimer += Time.unscaledDeltaTime;
-            if (_serverTickTimer >= ServerTickRate || isServerMove)
+            if (_serverTickTimer >= ServerTickRate )
             {
                 _serverTickTimer -= ServerTickRate; //　タイマーをリセット.
                 UpdateServerState();
@@ -164,21 +161,12 @@ public class NetworkPlayer : NetworkBehaviour
         }
         else
         {
-            if (IsOwner)
-            {
-                // Ownerは予測移動を行う
-                ProcessMovement();
-            }
-            else
-            {
-                ApplyTransformSync();
-            }
+            ProcessMovement();
         }
     }
     
-    private bool CheckSchedule()
+    private void CheckSchedule()
     {
-        var isServerMove = false;
         while (_inputQueue.Count > 0 && NetworkManager.ServerTime.Time >= _inputQueue.Peek().ScheduledStartTime)
         {
             var command = _inputQueue.Dequeue();
@@ -203,18 +191,30 @@ public class NetworkPlayer : NetworkBehaviour
                 if (CalculateAndSetPath(command.Destination))
                 {
                     var clientStartTime = command.ScheduledStartTime;
-                    PathCorrectionRpc(transform.position, command.Destination, NetworkManager.ServerTime.Time, clientStartTime);
-                    isServerMove = true;
+                    PathCorrectionRpc(transform.position, command.Destination, NetworkManager.ServerTime.Time);
                 }
             }
-            else if (IsOwner)
+            else
             {
-                // クライアント(Owner)も遅延後に予測移動を開始
+                if (!IsOwner)
+                {
+                    var diff = NetworkManager.ServerTime.Time - command.ScheduledStartTime;
+                    if (diff > 0f)
+                    {
+                        // input Delayに間に合わなかった.
+                        Debug.Log($"<color=red>input delay over diff:{diff}</color>");
+                    }
+                    else
+                    {
+                        // input Delayに間に合った.
+                        Debug.Log($"<color=green>input delay fast diff:{-diff}</color>");
+                    }
+                }
+                // 各クライアントプレイヤーの予測移動開始.
+                _startClientTime = NetworkManager.ServerTime.Time;
                 CalculateAndSetPath(command.Destination);
             }
         }
-
-        return isServerMove;
     }
 
     // Input Systemからのコールバック
@@ -266,7 +266,7 @@ public class NetworkPlayer : NetworkBehaviour
         await UniTask.CompletedTask;
     }
 
-    // 2. 通信 (RPC)
+    // 通信 (RPC)
     [Rpc(SendTo.Server)]
     private void RequestMoveRpc(Vector3 destination, double clientInputTime)
     {
@@ -277,9 +277,24 @@ public class NetworkPlayer : NetworkBehaviour
        
         // サーバー側でもキューに積む
         EnqueueMove(destination, targetStartTime);
+
+        // クライアントから来たRPCを他のクライアントに流す.
+        RequestMoveSendClinetRpc(destination, clientInputTime);
     }
 
-    // 3. キューへの蓄積
+    // 経路補正 (Server -> OtherClient)
+    [Rpc(SendTo.Everyone)]
+    private void RequestMoveSendClinetRpc(Vector3 destination, double clientInputTime)
+    {
+        // Host または 自身であればなにもしない.
+        if ( IsServer || IsOwner ) return;
+
+        double targetStartTime = clientInputTime + inputDelay;
+
+        EnqueueMove(destination, targetStartTime);
+    }
+
+    // キューへの蓄積
     private void EnqueueMove(Vector3 destination, double startTime)
     {
         _inputQueue.Enqueue(new MoveCommand 
@@ -289,18 +304,18 @@ public class NetworkPlayer : NetworkBehaviour
         });
     }
 
-    // 4. 経路補正 (Server -> Owner)
-    [Rpc(SendTo.Owner)]
-    private void PathCorrectionRpc(Vector3 startPos, Vector3 targetPos, double startServerTime, double startClientTime)
+    // 経路補正 (Server -> 全クライアントへ)
+    [Rpc(SendTo.ClientsAndHost)]
+    private void PathCorrectionRpc(Vector3 startPos, Vector3 targetPos, double startServerTime)
     {
-        if (!IsOwner) return;
+        if (!IsServer) return;
 
         // クライアントが移動を始めてからRPCが届くまでの時間差.
-        var diffLocal = NetworkManager.ServerTime.Time - startClientTime;
+        var diffLocal = NetworkManager.ServerTime.Time - _startClientTime;
         // サーバーが移動を始めてからRPCが届くまでの時間差.
         var diffServer = NetworkManager.ServerTime.Time - startServerTime;
         // サーバーとクライアントで移動始めた時間差.
-        var diff = startServerTime - startClientTime;
+        var diff = startServerTime - _startClientTime;
         Debug.Log($"<color=green>PathRpc local:{diffLocal} server:{diffServer} diff:{diff}</color>");
 
         // --- 経路補正ロジック ---
@@ -516,6 +531,7 @@ private void ProcessMovement()
         return corners[corners.Count - 1];
     }
 
+    // 経路の総距離を返すヘルパー.
     private float CalculatePathLength(List<Vector3> corners)
     {
         var pathLength = 0f;
@@ -553,84 +569,10 @@ private void ProcessMovement()
         var hasEnqueue = _inputQueue.Count > 0;
 
         // 状態が変化したか、移動中に大きな変化があった場合のみ送信
-        if (hasEnqueue || hasStateChanged || hasTransformChanged)
+        if (hasStateChanged || hasTransformChanged)
         {
             _networkState.Value = currentState;
-            _networkState.SetDirty(true);
             _lastSentState = currentState;
-        }
-    }
-    
-    private void ApplyTransformSync()
-    {
-        // Serverでない(Hostでない)場合はバッファリングで補正をかける.
-        if (!IsServer)
-        {
-            // GameNetworkControllerから現在の補間遅延を取得
-            var interpolationDelay = GameNetworkController.Instance != null ? GameNetworkController.Instance.CurrentInterpolationDelay : 0.1f;
-
-            double renderTime = NetworkManager.ServerTime.Time - (double)interpolationDelay;
-
-            // バッファが空なら何もしない
-            if (_stateBuffer.Count == 0) return;
-
-            // バッファの最も古いデータよりもさらに過去の時間を要求している場合 (初期化直後など)
-            // またはデータが1つしかない場合
-            if (_stateBuffer[0].Timestamp > renderTime || _stateBuffer.Count == 1)
-            {
-                var state = _stateBuffer[0];
-                transform.position = state.Position;
-                if (state.Forward.sqrMagnitude > 0.001f)
-                {
-                    transform.rotation = Quaternion.LookRotation(state.Forward);
-                }
-                return;
-            }
-
-            // 範囲検索
-            for (int i = 0; i < _stateBuffer.Count - 1; i++)
-            {
-                if (_stateBuffer[i].Timestamp <= renderTime && _stateBuffer[i + 1].Timestamp >= renderTime)
-                {
-                    CharacterState lhs = _stateBuffer[i];
-                    CharacterState rhs = _stateBuffer[i + 1];
-
-                    // 補間係数
-                    double range = rhs.Timestamp - lhs.Timestamp;
-                    float t = 0f;
-                    if (range > 0.0001)
-                    {
-                        t = (float)((renderTime - lhs.Timestamp) / range);
-                    }
-
-                    transform.position = Vector3.Lerp(lhs.Position, rhs.Position, t);
-
-                    if (lhs.Forward.sqrMagnitude > 0.001f && rhs.Forward.sqrMagnitude > 0.001f)
-                    {
-                        Quaternion lhsRot = Quaternion.LookRotation(lhs.Forward);
-                        Quaternion rhsRot = Quaternion.LookRotation(rhs.Forward);
-                        transform.rotation = Quaternion.Slerp(lhsRot, rhsRot, t);
-                    }
-
-                    // 使い終わった古いバッファを削除
-                    if (i > 0)
-                    {
-                        _stateBuffer.RemoveRange(0, i);
-                    }
-                    return;
-                }
-            }
-
-            // 未来のデータがない場合は最新に寄せる
-            {
-                var state = _stateBuffer[_stateBuffer.Count - 1];
-                transform.position = Vector3.Lerp(transform.position, state.Position, Time.deltaTime * 10f);
-                if (state.Forward.sqrMagnitude > 0.001f)
-                {
-                    Quaternion targetRot = Quaternion.LookRotation(state.Forward);
-                    transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, Time.deltaTime * rotationSpeed);
-                }
-            }
         }
     }
 }
