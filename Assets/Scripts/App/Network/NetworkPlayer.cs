@@ -1,7 +1,9 @@
 using System.Collections.Generic;
+using System.Linq;
 using Cysharp.Threading.Tasks;
 using R3;
 using Unity.Netcode;
+using Unity.VisualScripting;
 using UnityEngine;
 using UnityEngine.AI;
 using UnityEngine.InputSystem;
@@ -62,7 +64,6 @@ public class NetworkPlayer : NetworkBehaviour
     // 補正用
     private List<Vector3> _serverPathCorners = new();
     private double _serverPathStartTime;
-    private bool _isCorrectingPath;
 
     private Vector3 _visualVelocity;
     private Vector3 _lastServerPos;
@@ -184,7 +185,7 @@ public class NetworkPlayer : NetworkBehaviour
                 // サーバーは移動開始時に、その詳細をOwnerへ通知して補正させる
                 if (CalculateAndSetPath(command.Destination))
                 {
-                    PathCorrectionRpc(transform.position, command.Destination, command.ScheduledStartTime);
+                    PathCorrectionRpc(transform.position, command.Destination, NetworkManager.ServerTime.Time);
                 }
             }
             else if (IsOwner)
@@ -213,18 +214,25 @@ public class NetworkPlayer : NetworkBehaviour
         RequestPathUpdate(mousePosition).Forget();
     }
 
+    private double startMoveTime = 0;
+
     private async UniTaskVoid RequestPathUpdate(Vector2 screenPosition)
     {
         var ray = _mainCamera.ScreenPointToRay(screenPosition);
         if (Physics.Raycast(ray, out var hit))
         {
             double currentServerTime = NetworkManager.ServerTime.Time;
+
+            startMoveTime = currentServerTime + inputDelay;
             
             // サーバーへ通知
             RequestMoveRpc(hit.point, currentServerTime);
 
-            // 自身もキューに積む
-            EnqueueMove(hit.point, currentServerTime + inputDelay);
+            if (!IsServer)
+            {
+                // クライアントも予測移動のためにキューに積む
+                EnqueueMove(hit.point, currentServerTime + inputDelay);
+            }
         }
         await UniTask.CompletedTask;
     }
@@ -234,6 +242,13 @@ public class NetworkPlayer : NetworkBehaviour
     private void RequestMoveRpc(Vector3 destination, double clientInputTime)
     {
         double targetStartTime = clientInputTime + inputDelay;
+
+        // if( targetStartTime < NetworkManager.ServerTime.Time )
+        {
+            // inputDelayよりもパケット遅延が大きい場合はログをだす.
+            var diff = NetworkManager.ServerTime.Time - targetStartTime;
+            Debug.Log($"<color=red>input delay over diff:{diff}</color>");
+        }
         
         // サーバー側でもキューに積む
         EnqueueMove(destination, targetStartTime);
@@ -253,17 +268,50 @@ public class NetworkPlayer : NetworkBehaviour
     [Rpc(SendTo.Owner)]
     private void PathCorrectionRpc(Vector3 startPos, Vector3 targetPos, double startTime)
     {
-        // サーバーと同じパスを計算して保持する
-        NavMeshPath path = new NavMeshPath();
-        if (NavMesh.CalculatePath(startPos, targetPos, NavMesh.AllAreas, path))
+        if (!IsOwner) return;
+
+        // クライアントが移動を始めてからRPCが届くまでの時間差.
+        var diffLocal = NetworkManager.ServerTime.Time - startMoveTime;
+        // サーバーが移動を始めてからRPCが届くまでの時間差.
+        var diffServer = NetworkManager.ServerTime.Time - startTime;
+        // サーバーとクライアントで移動始めた時間差.
+        var diff = startTime - startMoveTime;
+        Debug.Log($"<color=green>PathRpc local:{diffLocal} server:{diffServer} diff:{diff}</color>");
+
+        // --- 経路補正ロジック ---
+        var distance = (_currentTargetPos - transform.position);
+        distance.y = 0;
+        // すでに目的地付近の場合は何もしない.
+        if (distance.magnitude < stopDistance)
         {
-            _serverPathCorners.Clear();
-            foreach (var corner in path.corners)
+            // サーバーと同じパスを計算して保持する
+            NavMeshPath path = new NavMeshPath();
+            if (NavMesh.CalculatePath(startPos, targetPos, NavMesh.AllAreas, path))
             {
-                _serverPathCorners.Add(corner);
+                _serverPathCorners.Clear();
+                foreach (var corner in path.corners)
+                {
+                    _serverPathCorners.Add(corner);
+                }
+                _serverPathStartTime = startTime;
+            
+                // 1. 経過時間を計算 (現在時刻 - サーバーでの開始時刻)
+                double elapsed = NetworkManager.ServerTime.Time - _serverPathStartTime;
+                
+                // 2. ローカルとサーバーの時間差を考慮したいま0.1秒後にいるべき位置.
+                // このdiffを考慮しないとクライアントが先行で動いた分移動すべき点が巻き戻ってしまう.
+                var deltaplus = diff + 0.1;
+                Vector3 idealPos = CalculatePointOnPath(_serverPathCorners, (float)(elapsed+deltaplus) * moveSpeed);
+
+                // idealPosを経由してTargetPosに移動するような移動経路を計算する。
+                // transform.positionを寄せるのではなく、今後の経路を寄せる.
+                List<Vector3> targets = new List<Vector3>{ _currentTargetPos, idealPos};
+                CalculateAndSetPaths(targets);
             }
-            _serverPathStartTime = startTime;
-            _isCorrectingPath = true;
+            else
+            {
+                // サーバ側の経路みつからないときは自前の経路を信じる.
+            }
         }
     }
 
@@ -312,42 +360,40 @@ public class NetworkPlayer : NetworkBehaviour
             Quaternion targetRot = Quaternion.LookRotation(lookDir.normalized);
             transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, Time.deltaTime * rotationSpeed);
         }
+    }
 
-        // --- 経路補正ロジック ---
-        if (IsOwner && !IsServer && _isCorrectingPath)
+    private bool CalculateAndSetPaths(List<Vector3> destinations)
+    {
+        Queue<Vector3> pathCorners = new();
+        var startPos = transform.position;
+        foreach(var destination in destinations)
         {
-            // 1. 経過時間を計算 (現在時刻 - サーバーでの開始時刻)
-            double elapsed = NetworkManager.ServerTime.Time - _serverPathStartTime;
-            
-            // 2. サーバーパス上での「あるべき位置」を計算
-            Vector3 idealPos = CalculatePointOnPath(_serverPathCorners, (float)elapsed * moveSpeed);
-
-            // 3. 補正計算: 位置そのものではなく、経路（ライン）に乗せるような補正を行う
-            Vector3 drift = idealPos - transform.position;
-
-            // 進行方向（移動ベクトル）
-            Vector3 forwardDir = moveVector.normalized;
-            if (forwardDir.sqrMagnitude < 0.001f) forwardDir = transform.forward;
-
-            // ズレを「進行方向成分(前後)」と「垂直成分(横)」に分解
-            float dot = Vector3.Dot(drift, forwardDir);
-            Vector3 longitudinalComponent = forwardDir * dot;
-            Vector3 lateralComponent = drift - longitudinalComponent;
-
-            // 補正ベクトル
-            Vector3 correction = Vector3.zero;
-
-            // A. 横方向のズレ（経路からの逸脱）はしっかり補正して、サーバーのラインに乗せる
-            correction += lateralComponent * 5.0f * Time.deltaTime; 
-
-            // B. 前後方向のズレ: 遅れている場合のみ加速し、進みすぎている場合（巻き戻り）は無視する
-            if (dot > 0)
+            NavMeshPath path = new NavMeshPath();
+            if (NavMesh.CalculatePath(startPos, destination, NavMesh.AllAreas, path))
             {
-                correction += longitudinalComponent * 2.0f * Time.deltaTime;
+                // インデックス0は現在地なので1から開始
+                for (int i = 1; i < path.corners.Length; i++) pathCorners.Enqueue(path.corners[i]);
+                if ( pathCorners.Count > 0 )
+                {
+                    startPos = pathCorners.LastOrDefault();
+                }
             }
-
-            transform.position += correction;
+            else
+            {
+                // すべての経路が成功しないとNG.
+                pathCorners.Clear();
+                break;
+            }
         }
+
+        if (pathCorners.Count > 0 )
+        {
+            _currentTargetPos = pathCorners.Dequeue();
+            _pathCorners = pathCorners;
+            return true;
+        }
+        
+        return false;
     }
 
     private bool CalculateAndSetPath(Vector3 destination)
@@ -359,10 +405,6 @@ public class NetworkPlayer : NetworkBehaviour
             // インデックス0は現在地なので1から開始
             for (int i = 1; i < path.corners.Length; i++) _pathCorners.Enqueue(path.corners[i]);
             if (_pathCorners.Count > 0) _currentTargetPos = _pathCorners.Dequeue();
-            
-            // 新しいパスが設定されたら、古い補正は一旦リセットしても良いが、
-            // 古いパスへの補正が働かないようにリセットする
-            _isCorrectingPath = false;
             return true;
         }
         return false;
