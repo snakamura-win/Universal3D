@@ -12,7 +12,7 @@ GameObject:
   - component: {fileID: 717509991384890773}
   - component: {fileID: 7273728710358696643}
   - component: {fileID: 279103617359137061}
-  m_Layer: 0
+  m_Layer: 10
   m_Name: NmPlayer
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -48,7 +48,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 2534899395
+  GlobalObjectIdHash: 2082971852
   InScenePlacedSourceGlobalObjectIdHash: 0
   DeferredDespawnTick: 0
   Ownership: 1
@@ -74,13 +74,12 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: '::'
   ShowTopMostFoldoutHeaderGroup: 1
+  _collider: {fileID: 8476221455183165806}
   moveSpeed: 5
+  inputDelay: 0.1
   rotationSpeed: 15
   stopDistance: 0.1
   interpolationTime: 0.08
-  correctionSpeed: 1
-  teleportThreshold: 5
-  inputDelay: 0.1
   _playerVisuals: {fileID: 104485251007791253}
 --- !u!114 &279103617359137061
 MonoBehaviour:
@@ -122,7 +121,7 @@ GameObject:
   m_Component:
   - component: {fileID: 2371723638710848196}
   - component: {fileID: 104485251007791253}
-  m_Layer: 0
+  m_Layer: 10
   m_Name: PlayerVisuals
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -171,7 +170,7 @@ GameObject:
   - component: {fileID: 6360959084512109598}
   - component: {fileID: 5037209254571614104}
   - component: {fileID: 1440690191400478587}
-  m_Layer: 0
+  m_Layer: 10
   m_Name: Capsule
   m_TagString: Untagged
   m_Icon: {fileID: 0}

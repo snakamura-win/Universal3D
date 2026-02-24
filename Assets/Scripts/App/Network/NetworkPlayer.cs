@@ -35,6 +35,9 @@ public struct MoveCommand
 [RequireComponent(typeof(PlayerInput))] // Input Systemのコンポーネントを必須に
 public class NetworkPlayer : NetworkBehaviour
 {
+    [SerializeField]
+    private GameObject _collider;
+
     [Header("Movement Settings")]
     [SerializeField] private float moveSpeed = 5f;
     [SerializeField] private float inputDelay = 0.1f; // 100msの入力遅延
@@ -223,7 +226,15 @@ public class NetworkPlayer : NetworkBehaviour
     private async UniTaskVoid RequestPathUpdate(Vector2 screenPosition)
     {
         var ray = _mainCamera.ScreenPointToRay(screenPosition);
-        if (Physics.Raycast(ray, out var hit))
+
+        int originalLayer = _collider.layer;
+
+        // 自分をいったん無視レイヤーへ移動.
+        _collider.layer = LayerMask.NameToLayer("Ignore Raycast");
+        // Mapと他プレイヤーのみ対象.
+        int layerMask = LayerMask.GetMask("Player", "Map");
+
+        if (Physics.Raycast(ray, out var hit, Mathf.Infinity, layerMask))
         {
             double currentServerTime = NetworkManager.ServerTime.Time;
             
@@ -236,6 +247,10 @@ public class NetworkPlayer : NetworkBehaviour
                 EnqueueMove(hit.point, currentServerTime + inputDelay);
             }
         }
+
+        // 自分のレイヤーを元に戻す.
+        _collider.layer = originalLayer;
+
         await UniTask.CompletedTask;
     }
 
@@ -321,8 +336,8 @@ public class NetworkPlayer : NetworkBehaviour
         direction.y = 0f;
 
         // ターゲットとの水平距離が近すぎる場合は方向なしとみなす
-        // 距離が 0.1m（10cm）以下の時は、向きを更新させない
-        if (direction.magnitude < 0.1f) 
+        // 距離が 0.05m（5cm）以下の時は、向きを更新させない
+        if (direction.magnitude < 0.05f) 
         {
             return Vector3.zero;
         }
@@ -330,57 +345,81 @@ public class NetworkPlayer : NetworkBehaviour
         return direction;
     }
 
-    private void ProcessMovement()
+private void ProcessMovement()
+{
+    if (!IsActuallyMoving()) return;
+
+    // 1フレームに進むべき総距離
+    float remainingFrameDistance = moveSpeed * Time.deltaTime;
+    
+    // 無限ループ防止用のカウンター（通常の経路なら1～2回で終わります）
+    int safetyCounter = 0;
+
+    // --- 移動計算：ターゲットを使い切るまでループ ---
+    while (remainingFrameDistance > 0 && safetyCounter < 10)
     {
-        if (!IsActuallyMoving()) return;
+        safetyCounter++;
 
-        // 現在地とターゲットのベクトル (3D)
-        Vector3 moveVector = _currentTargetPos - transform.position;
-        
-        // 水平方向の距離チェック用
-        Vector3 horizontalDist = moveVector;
-        horizontalDist.y = 0;
+        // 現在のターゲットへのベクトルと水平距離
+        Vector3 toTarget = _currentTargetPos - transform.position;
+        Vector3 horizontalVec = toTarget;
+        horizontalVec.y = 0;
+        float distToTarget = horizontalVec.magnitude;
 
-        // 到達判定 (水平距離で判定)
-        if (horizontalDist.magnitude < stopDistance)
+        // 今回の移動でターゲットに届く（または追い越す）場合
+        if (distToTarget <= remainingFrameDistance)
         {
+            // ターゲット地点まで移動（高低差yも考慮して吸着）
+            transform.position = _currentTargetPos;
+            
+            // 残りの移動距離を差し引く
+            remainingFrameDistance -= distToTarget;
+
+            // 次の角があるか確認
             if (_pathCorners.Count > 0)
             {
                 _currentTargetPos = _pathCorners.Dequeue();
-                // 新しいターゲットへ向かうためにベクトルを再計算
-                moveVector = _currentTargetPos - transform.position;
-                Debug.Log($"NewTargetPath:{_currentTargetPos} pathCount:{_pathCorners.Count}");
-
+                // 次のターゲットに向かって while の次のループへ
+                // Debug.Log($"Corner Reached. Next: {_currentTargetPos}");
             }
             else
             {
-                // 最終地点に到達
-                transform.position = _currentTargetPos;
-                Debug.Log($"ArrivalPath:{_currentTargetPos}");
-                return;
+                // 最終目的地に到達したのでループ終了
+                remainingFrameDistance = 0;
+                // Debug.Log($"Final Destination Reached: {transform.position}");
             }
         }
-
-        // 移動: 3Dベクトルを使って移動 (坂道対応)
-        transform.position += moveVector.normalized * moveSpeed * Time.deltaTime;
-        
-        // 回転: 水平成分のみ使用
-        Vector3 lookDir = GetLookDirection();
-        if (lookDir.sqrMagnitude > 0.001f)
+        else
         {
-            Quaternion targetRot = Quaternion.LookRotation(lookDir.normalized);
-
-            // 現在の回転をY軸の角度（0～360度）として取得
-            float currentY = transform.eulerAngles.y;
-            // 目標とする回転のY軸の角度を取得
-            float targetY = targetRot.eulerAngles.y;
-
-            transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, Time.deltaTime * rotationSpeed);
-
-            
-            Debug.Log($"Current Y: {currentY:F2} | Target Y: {targetY:F2} Update Y:{transform.eulerAngles.y} p:{transform.position} t:{_currentTargetPos} c:{OwnerClientId}");
+            // ターゲットに届かない通常移動
+            transform.position += toTarget.normalized * remainingFrameDistance;
+            remainingFrameDistance = 0; // 距離を使い切り
         }
     }
+
+    // --- 回転計算：移動が完全に確定した後の座標で行う ---
+    // GetLookDirection() 内の 0.1f ガードは 0.01f 程度に下げておくのが自然です
+    Vector3 lookDir = GetLookDirection();
+    
+    if (lookDir.sqrMagnitude > 0.001f)
+    {
+        Quaternion targetRot = Quaternion.LookRotation(lookDir.normalized);
+
+        // 現在の回転と目標の角度をデバッグ用に取得
+        float currentY = transform.eulerAngles.y;
+        float targetY = targetRot.eulerAngles.y;
+
+        // 補間による回転
+        transform.rotation = Quaternion.Slerp(
+            transform.rotation, 
+            targetRot, 
+            Time.deltaTime * rotationSpeed
+        );
+
+        // 追い越しが発生していないかログで確認可能
+        // Debug.Log($"Rotation Updated: CurrY:{currentY:F1} TargetY:{targetY:F1} Dist:{lookDir.magnitude:F3}");
+    }
+}
 
     private bool CalculateAndSetPaths(List<Vector3> destinations)
     {

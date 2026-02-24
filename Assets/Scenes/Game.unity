@@ -380,17 +380,45 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: 163665214131068348, guid: 53eb72e7cdbc7704084fff125744f07a, type: 3}
+      propertyPath: m_Layer
+      value: 11
+      objectReference: {fileID: 0}
     - target: {fileID: 784838682322334939, guid: 53eb72e7cdbc7704084fff125744f07a, type: 3}
       propertyPath: m_Name
       value: LoL_Map
+      objectReference: {fileID: 0}
+    - target: {fileID: 784838682322334939, guid: 53eb72e7cdbc7704084fff125744f07a, type: 3}
+      propertyPath: m_Layer
+      value: 11
       objectReference: {fileID: 0}
     - target: {fileID: 2215265347329701522, guid: 53eb72e7cdbc7704084fff125744f07a, type: 3}
       propertyPath: m_NavMeshData
       value: 
       objectReference: {fileID: 23800000, guid: 5f04b1ad3abdb37468adc56c76955bc8, type: 2}
+    - target: {fileID: 2839412089909757495, guid: 53eb72e7cdbc7704084fff125744f07a, type: 3}
+      propertyPath: m_Layer
+      value: 11
+      objectReference: {fileID: 0}
     - target: {fileID: 2958119650559018121, guid: 53eb72e7cdbc7704084fff125744f07a, type: 3}
       propertyPath: m_Enabled
       value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 3164214206260567428, guid: 53eb72e7cdbc7704084fff125744f07a, type: 3}
+      propertyPath: m_Layer
+      value: 11
+      objectReference: {fileID: 0}
+    - target: {fileID: 3871974616199466403, guid: 53eb72e7cdbc7704084fff125744f07a, type: 3}
+      propertyPath: m_Layer
+      value: 11
+      objectReference: {fileID: 0}
+    - target: {fileID: 5404039777011329589, guid: 53eb72e7cdbc7704084fff125744f07a, type: 3}
+      propertyPath: m_Layer
+      value: 11
+      objectReference: {fileID: 0}
+    - target: {fileID: 5613137019068830552, guid: 53eb72e7cdbc7704084fff125744f07a, type: 3}
+      propertyPath: m_Layer
+      value: 11
       objectReference: {fileID: 0}
     - target: {fileID: 5613137019068830552, guid: 53eb72e7cdbc7704084fff125744f07a, type: 3}
       propertyPath: m_IsActive
@@ -435,6 +463,18 @@ PrefabInstance:
     - target: {fileID: 6844029243778771549, guid: 53eb72e7cdbc7704084fff125744f07a, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6886793050170348161, guid: 53eb72e7cdbc7704084fff125744f07a, type: 3}
+      propertyPath: m_Layer
+      value: 11
+      objectReference: {fileID: 0}
+    - target: {fileID: 8060857769039557054, guid: 53eb72e7cdbc7704084fff125744f07a, type: 3}
+      propertyPath: m_Layer
+      value: 11
+      objectReference: {fileID: 0}
+    - target: {fileID: 9009012661394848298, guid: 53eb72e7cdbc7704084fff125744f07a, type: 3}
+      propertyPath: m_Layer
+      value: 11
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -782,6 +822,11 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GameNetworkManaer
   ShowTopMostFoldoutHeaderGroup: 1
+  _initialInterpolationDelay: 0.1
+  _jitterBuffer: 0.1
+  _delaySmoothingSpeed: 2
+  _minInterpolationDelay: 0.1
+  _maxInterpolationDelay: 1
   playerPrefab: {fileID: 1859881626936868412, guid: 1e4039e903c4baf42a9d96ca43eb4d3d, type: 3}
 --- !u!114 &1322994171
 MonoBehaviour:
