@@ -41,7 +41,6 @@ public class NetworkPlayer : NetworkBehaviour
     [SerializeField] private float rotationSpeed = 15f;
     [SerializeField] private float stopDistance = 0.1f;
     [SerializeField] private float interpolationTime = 0.08f;
-    [SerializeField] private float interpolationDelay = 0.5f;
 
     private readonly CompositeDisposable _disposables = new();
     private readonly NetworkVariable<CharacterState> _networkState = new(writePerm: NetworkVariableWritePermission.Server);
@@ -497,7 +496,10 @@ public class NetworkPlayer : NetworkBehaviour
         // Serverでない(Hostでない)場合はバッファリングで補正をかける.
         if (!IsServer)
         {
-            double renderTime = NetworkManager.ServerTime.Time - interpolationDelay;
+            // GameNetworkControllerから現在の補間遅延を取得
+            var interpolationDelay = GameNetworkController.Instance != null ? GameNetworkController.Instance.CurrentInterpolationDelay : 0.1f;
+
+            double renderTime = NetworkManager.ServerTime.Time - (double)interpolationDelay;
 
             // バッファが空なら何もしない
             if (_stateBuffer.Count == 0) return;

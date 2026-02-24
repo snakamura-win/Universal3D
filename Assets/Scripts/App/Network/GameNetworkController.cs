@@ -7,6 +7,21 @@ using UnityEngine.AI;
 
 public class GameNetworkController : NetworkBehaviour
 {
+    public static GameNetworkController Instance { get; private set; }
+
+    [Header("Interpolation Delay Settings")]
+    [SerializeField] private float _initialInterpolationDelay = 0.1f; // 初期遅延
+    [SerializeField] private float _jitterBuffer = 0.1f; // 100msの追加バッファ
+    [SerializeField] private float _delaySmoothingSpeed = 2.0f; // 遅延変化の追従速度
+    [SerializeField] private float _minInterpolationDelay = 0.1f; // 最小遅延
+    [SerializeField] private float _maxInterpolationDelay = 1.0f; // 最大遅延
+
+    public float CurrentInterpolationDelay { get; private set; }
+
+    private float _rttCheckTimer = 0f;
+    private const float RttCheckInterval = 1.0f; // 1秒ごとにRTTをチェック
+    private float _targetInterpolationDelay;
+
     [SerializeField]
     private GameObject playerPrefab;
 
@@ -19,6 +34,15 @@ public class GameNetworkController : NetworkBehaviour
 
     void Awake()
     {
+        if (Instance != null && Instance != this)
+        {
+            Destroy(gameObject);
+            return;
+        }
+        Instance = this;
+
+        CurrentInterpolationDelay = _initialInterpolationDelay;
+        _targetInterpolationDelay = _initialInterpolationDelay;
         Debug.Log("GameNetworkController Awake");
     }
 
@@ -58,6 +82,15 @@ public class GameNetworkController : NetworkBehaviour
     {
         _conpositeDisposables?.Dispose();
         _conpositeDisposables = null;
+    }
+    
+    private void Update()
+    {
+        // クライアント側でのみ遅延計算を実行
+        if (!IsServer && NetworkManager.Singleton != null && NetworkManager.Singleton.IsConnectedClient)
+        {
+            UpdateDynamicInterpolationDelay();
+        }
     }
 
     private void OnSceneEvent(SceneEvent sceneEvent)
@@ -178,4 +211,26 @@ public class GameNetworkController : NetworkBehaviour
         _clientReadyStatus[rpcParams.Receive.SenderClientId] = true;
     }
 
+    private void UpdateDynamicInterpolationDelay()
+    {
+        // RTTを定期的にチェックして目標遅延時間を更新
+        _rttCheckTimer += Time.deltaTime;
+        if (_rttCheckTimer >= RttCheckInterval)
+        {
+            _rttCheckTimer = 0f;
+
+            // サーバーへのRTTを取得 (ミリ秒)
+            var currentRtt = NetworkManager.Singleton.NetworkConfig.NetworkTransport.GetCurrentRtt(NetworkManager.ServerClientId);
+
+            // RTT(ms)を秒に変換し、ジッターバッファを加える
+            float rttInSeconds = currentRtt / 1000f;
+            float target = rttInSeconds + _jitterBuffer;
+
+            // 最小・最大値でクランプ
+            _targetInterpolationDelay = Mathf.Clamp(target, _minInterpolationDelay, _maxInterpolationDelay);
+        }
+
+        // 現在の遅延値をターゲットに向けて毎フレーム滑らかに変化させる
+        CurrentInterpolationDelay = Mathf.Lerp(CurrentInterpolationDelay, _targetInterpolationDelay, Time.deltaTime * _delaySmoothingSpeed);
+    }
 }
