@@ -4,6 +4,7 @@ using R3;
 using Cysharp.Threading.Tasks;
 using System.Collections.Generic;
 using UnityEngine.AI;
+using Unity.Multiplayer.Tools.NetworkSimulator.Runtime;
 
 public class GameNetworkController : NetworkBehaviour
 {
@@ -15,6 +16,8 @@ public class GameNetworkController : NetworkBehaviour
     [SerializeField] private float _delaySmoothingSpeed = 2.0f; // 遅延変化の追従速度
     [SerializeField] private float _minInterpolationDelay = 0.1f; // 最小遅延
     [SerializeField] private float _maxInterpolationDelay = 1.0f; // 最大遅延
+
+    [SerializeField] private NetworkSimulator _networkSimulator;
 
     public float CurrentInterpolationDelay { get; private set; }
 
@@ -51,6 +54,12 @@ public class GameNetworkController : NetworkBehaviour
         _addNetworkPrefabs.Clear();
         Debug.Log("GameNetworkController OnNetworkSpawn");
         SubscribeToNetworkEvents();
+
+        if( !IsServer && _networkSimulator != null )
+        {
+            // クライアント側接続時に遅延シミュレーターをいれておく.
+            _networkSimulator.enabled = true;
+        }
     }
 
     public override void OnNetworkDespawn()
