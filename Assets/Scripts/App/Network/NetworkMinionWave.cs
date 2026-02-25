@@ -6,7 +6,7 @@ using UnityEngine.AI;
 public struct MinionWaveData : INetworkSerializable
 {
     // Fixed fields for max 6 minions to avoid dynamic array serialization issues
-    public MinionUnitData Unit0, Unit1, Unit2;
+    private MinionUnitData Unit0, Unit1, Unit2;
 
     public MinionUnitData GetUnitCopy(int index)
     {
