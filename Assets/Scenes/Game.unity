@@ -873,6 +873,11 @@ MonoBehaviour:
   _spawnPoint:
   - {fileID: 956679917}
   - {fileID: 166392237}
+  _MinionWaveRoot:
+  - {fileID: 956679917}
+  - {fileID: 166392237}
+  _minionWavePrefab: {fileID: 8959636176248519441, guid: 915324bd4d54ef84a88f113c7d062d37, type: 3}
+  MinionWaveInterval: 10
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

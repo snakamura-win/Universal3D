@@ -125,7 +125,7 @@ public class NetworkPlayer : NetworkBehaviour
         var gameController = GameController.Instance;
         if ( gameController != null )
         {
-            gameController.RegisterAndInitialPlayer(this.OwnerClientId, this);
+            gameController.RegisterAndInitialPlayer(this);
         }
     }
 
@@ -138,7 +138,7 @@ public class NetworkPlayer : NetworkBehaviour
         var gameController = GameController.Instance;
         if ( gameController != null )
         {
-            gameController.UnRegisterPlayer(this.OwnerClientId);
+            gameController.UnRegisterPlayer(this);
         }
     }
 
