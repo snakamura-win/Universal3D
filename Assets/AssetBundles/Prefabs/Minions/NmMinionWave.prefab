@@ -46,7 +46,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 1662003146
+  GlobalObjectIdHash: 3437561913
   InScenePlacedSourceGlobalObjectIdHash: 0
   DeferredDespawnTick: 0
   Ownership: 1
@@ -72,8 +72,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::NetworkMinionWave
   ShowTopMostFoldoutHeaderGroup: 1
-  MinionPrefab: {fileID: 1926325569786796739, guid: df1fe48e5b30b6a4b98282aa88a0125b, type: 3}
-  MinionNum: 3
+  _minionPrefab: {fileID: 1926325569786796739, guid: df1fe48e5b30b6a4b98282aa88a0125b, type: 3}
+  _moveSpeed: 3.5
+  _smoothTime: 0.1
 --- !u!1 &8323996097714724618
 GameObject:
   m_ObjectHideFlags: 0

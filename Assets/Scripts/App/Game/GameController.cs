@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Unity.Netcode;
 using UnityEngine;
 public class GameController : MonoSingleton<GameController>
 {
@@ -22,7 +23,7 @@ public class GameController : MonoSingleton<GameController>
 
     private float _timer = 0;
     [SerializeField]
-    private float MinionWaveInterval = 10f;
+    private float MinionWaveInterval = 30f;
 
     public void RegisterAndInitialPlayer(NetworkPlayer player)
     {
@@ -49,7 +50,7 @@ public class GameController : MonoSingleton<GameController>
     public void RegisterAndInitialMinionWave(NetworkMinionWave minionWave)
     {
         var isAdd = _minionWaves.TryAdd( minionWave.NetworkObjectId, minionWave);
-        minionWave.SetUp(_MinionWaveRoot[0].position, _MinionWaveRoot[1].position);
+        //minionWave.SetUp(_MinionWaveRoot[0].position, _MinionWaveRoot[1].position);
     }
 
     public void UnRegisterMinionWave(NetworkMinionWave minionWave)
@@ -74,8 +75,23 @@ public class GameController : MonoSingleton<GameController>
         if ( _timer > MinionWaveInterval )
         {
             _timer = 0;
-            // ここで_minionWavePrefabをホストをオーナーとしてSpawnさせる.
+            SpawnMinionWave();
         }
     }
 
+    public void SpawnMinionWave()
+    {
+        if (!_networkController.IsServer) return;
+
+        if (_minionWavePrefab == null)
+        {
+            Debug.LogError("MinionWavePrefab is not assigned in GameController.");
+            return;
+        }
+
+        // 1. Spawn with Host as owner
+        var waveInstance = Instantiate(_minionWavePrefab, transform);
+        waveInstance.NetworkObject.SpawnWithOwnership(NetworkManager.Singleton.LocalClientId);
+        waveInstance.SetUp(_MinionWaveRoot[0].position, _MinionWaveRoot[1].position);
+    }
 }

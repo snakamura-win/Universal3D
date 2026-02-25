@@ -1,0 +1,46 @@
+@GameController @NetworkMinionWave
+
+1.GameController.SpawnMinionWave
+　_minionWavePrefabをホストをオーナーとしてSpawnさせてください。
+
+2.NetworkMinionWave.SetUp
+　startPosの付近にMinionPrefabをMinionNum生成してください。
+　各ミニオンは乱数で2m範囲に生成してください。
+
+3.NetworkMinionWave.Update
+　2で生成したMinionをそれぞれ生成位置→endPosに移動させてください。
+　各ミニオンがendPosに到達したらそのミニオンの更新をとめて、生成したMinionすべてが到達したら
+　MinioneWaveをDespawnさせてください。
+
+4.NetworkMinionWaveに生成した各ミニオンの位置をNetworkVariable<struct>でもち、
+　クライアントに同期させ、クライアントはシンプルにSmoothDumpで位置同期させてください。
+
+不明点や懸念点があればコード生成するまえに質問してください。
+
+
+1.最大6体いければいいですが、今回は3体の想定です。
+　シリアライズフィールドで可変になっていますが、固定にしましょう。
+
+2.はい、MinionPrefabはただのローカル表示用オブジェクトで
+　一体ごとにNetworkObjectを持つのではなく、Waveで一つのNetworkObjectで同期させます。
+
+3.いったん提示の方法でもよいですが、よりベストな方法はあとで相談させてください。　ちなみにいまはモックとしての実装ですが、将来的にはオブジェクトPoolを利用する予定です。
+
+4.指示が抜けていました。NavMesh.CalculatePathを利用してください。
+
+
+MinionWaveを下記ロジックに変えたいです。
+不明点や懸念点があればコード生成するまえに質問してください。
+・まずは内部で管理するMinionは３体固定とする。
+　Pos0、Pos1などは配列でもてるならもってしまってOK
+
+・３体生成したミニオンのうち最初の一体をリーダーとしMinionBehaviourの_isLeaderをtrue.
+
+・移動中はリーダーのみ経路計算をおこない、他の二体は順に追従する。
+　リーダーへの追従ロジックですが、しきい値内であればNaviMeshを使わずに直移動でOK
+　もししきい値外であればNaviMeshを使って合流してください。（※合流時はMoveSpeedにブーストをかけて合流を急ぐ）
+　ただしミニオンの位置は個別で同期させる。（後でAttackの状態をつくったときは個別で移動）
+　
+・リーガーのHPが０になったとき、生きているミニオンがいればそのうち一体にリーダー移乗する。
+
+・個別のミニオンの振る舞いはMinionBehaviour側に実装
