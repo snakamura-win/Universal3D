@@ -43,7 +43,6 @@ public class NetworkPlayer : NetworkBehaviour
     [SerializeField] private float inputDelay = 0.1f; // 100msの入力遅延
     [SerializeField] private float rotationSpeed = 15f;
     [SerializeField] private float stopDistance = 0.1f;
-    [SerializeField] private float interpolationTime = 0.08f;
 
     private readonly CompositeDisposable _disposables = new();
     private readonly NetworkVariable<CharacterState> _networkState = new(writePerm: NetworkVariableWritePermission.Server);
