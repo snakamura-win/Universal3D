@@ -6,36 +6,34 @@ using UnityEngine.AI;
 public struct MinionWaveData : INetworkSerializable
 {
     // Fixed fields for max 6 minions to avoid dynamic array serialization issues
-    public Vector3 Pos0;
-    public Vector3 Pos1;
-    public Vector3 Pos2;
+    public MinionUnitData Unit0, Unit1, Unit2;
 
-    public Vector3 GetPosition(int index)
+    public MinionUnitData GetUnitCopy(int index)
     {
         switch (index)
         {
-            case 0: return Pos0;
-            case 1: return Pos1;
-            case 2: return Pos2;
-            default: return Vector3.zero;
+            case 0: return Unit0;
+            case 1: return Unit1;
+            case 2: return Unit2;
+            default : throw new System.IndexOutOfRangeException();
         }
     }
 
-    public void SetPosition(int index, Vector3 pos)
+    public void SetUnit(int index, MinionUnitData unit)
     {
         switch (index)
         {
-            case 0: Pos0 = pos; break;
-            case 1: Pos1 = pos; break;
-            case 2: Pos2 = pos; break;
+            case 0: Unit0 = unit; break;
+            case 1: Unit1 = unit; break;
+            case 2: Unit2 = unit; break;
         }
     }
 
     public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
     {
-        serializer.SerializeValue(ref Pos0);
-        serializer.SerializeValue(ref Pos1);
-        serializer.SerializeValue(ref Pos2);
+        serializer.SerializeValue(ref Unit0);
+        serializer.SerializeValue(ref Unit1);
+        serializer.SerializeValue(ref Unit2);
     }
 }
 
@@ -102,7 +100,9 @@ public class NetworkMinionWave : NetworkBehaviour
                 HasReachedEnd = !pathFound || path.corners.Length < 2
             };
             _serverMinions.Add(state);
-            initialData.SetPosition(i, spawnPos);
+            var unit = initialData.GetUnitCopy(i);
+            unit.Position = spawnPos;
+            initialData.SetUnit(i, unit);
         }
 
         _netWaveData.Value = initialData;
@@ -148,7 +148,9 @@ public class NetworkMinionWave : NetworkBehaviour
                     minion.CurrentPosition += toCorner.normalized * moveDist;
                 }
 
-                currentData.SetPosition(i, minion.CurrentPosition);
+                var unit = currentData.GetUnitCopy(i);
+                unit.Position = minion.CurrentPosition;
+                currentData.SetUnit(i, unit);
                 dataChanged = true;
             }
         }
@@ -164,7 +166,7 @@ public class NetworkMinionWave : NetworkBehaviour
 
         for (int i = 0; i < _visualMinions.Count; i++)
         {
-            Vector3 targetPos = data.GetPosition(i);
+            Vector3 targetPos = data.GetUnitCopy(i).Position;
             _visualMinions[i].transform.position = Vector3.SmoothDamp(
                 _visualMinions[i].transform.position,
                 targetPos,

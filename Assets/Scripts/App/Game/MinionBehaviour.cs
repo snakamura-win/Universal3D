@@ -1,3 +1,4 @@
+using Unity.Netcode;
 using UnityEngine;
 
 public enum MinionServerState
@@ -7,6 +8,19 @@ public enum MinionServerState
     Attack = 2,
     Dead = 3
 };
+
+public struct MinionUnitData : INetworkSerializable
+{
+    // Fixed fields for max 6 minions to avoid dynamic array serialization issues
+    public Vector3 Position;
+    public int Hp;
+
+    public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
+    {
+        serializer.SerializeValue(ref Position);
+        serializer.SerializeValue(ref Hp);
+    }
+}
 
 public class MinionBehaviour : MonoBehaviour
 {
