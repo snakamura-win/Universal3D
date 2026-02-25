@@ -39,146 +39,84 @@ public struct MinionWaveData : INetworkSerializable
 
 public class NetworkMinionWave : NetworkBehaviour
 {
-    [SerializeField] private GameObject _minionPrefab; // Local visual prefab
+    [SerializeField] private GameObject _minionPrefab;
     [SerializeField] private float _moveSpeed = 3.5f;
-    [SerializeField] private float _smoothTime = 0.1f;
 
     private const int MaxMinions = 3;
-    private readonly NetworkVariable<MinionWaveData> _netWaveData = new NetworkVariable<MinionWaveData>(writePerm: NetworkVariableWritePermission.Server);
+    private readonly NetworkVariable<MinionWaveData> _netWaveData = new(writePerm: NetworkVariableWritePermission.Server);
     public MinionWaveData WaveData => _netWaveData.Value;
 
-    // Server-side state
-    private class MinionServerState
-    {
-        public NavMeshPath Path;
-        public int CurrentCornerIndex;
-        public Vector3 CurrentPosition;
-        public bool HasReachedEnd;
-    }
-    private List<MinionServerState> _serverMinions;
-
-    // Client-side state
-    private List<MinionBehaviour> _visualMinions = new List<MinionBehaviour>();
-
-    private Vector3 _currentTargetPos;
+    // 個体Behaviourの参照リスト
+    private List<MinionBehaviour> _minionBehaviours = new();
 
     public override void OnNetworkSpawn()
     {
-        // ミニオンクラスを生成.
         for (int i = 0; i < MaxMinions; i++)
         {
-            // ミニオンクラスを生成.
             var go = Instantiate(_minionPrefab, transform);
             var behaviour = go.AddComponent<MinionBehaviour>();
             behaviour.SetUp(this, i);
-            _visualMinions.Add(behaviour);
+            _minionBehaviours.Add(behaviour);
         }
-    }
-
-    public override void OnNetworkDespawn()
-    {
-        foreach (var minion in _visualMinions)
-        {
-            if (minion != null) Destroy(minion.gameObject);
-        }
-        _visualMinions.Clear();
     }
 
     public void SetUpServer(Vector3 startPos, Vector3 endPos)
     {
         if (!IsServer) return;
 
-        _currentTargetPos = endPos;
-        
-        _serverMinions = new List<MinionServerState>();
-        
-        var initialData = new MinionWaveData {};
-
+        var initialData = new MinionWaveData();
         for (int i = 0; i < MaxMinions; i++)
         {
-            // Random position in 2m radius
-            Vector2 randomCircle = Random.insideUnitCircle * 2.0f;
-            Vector3 spawnPos = startPos + new Vector3(randomCircle.x, 0, randomCircle.y);
+            Vector3 spawnPos = startPos + (Random.insideUnitSphere * 2f);
+            spawnPos.y = startPos.y;
 
-            // Calculate Path
-            NavMeshPath path = new NavMeshPath();
-            bool pathFound = NavMesh.CalculatePath(spawnPos, endPos, NavMesh.AllAreas, path);
+            // 各個体に初期目標パスを与える
+            _minionBehaviours[i].InitializeAI(spawnPos, endPos, _moveSpeed);
 
-            var state = new MinionServerState
-            {
-                Path = pathFound ? path : null,
-                CurrentCornerIndex = 1, // 0 is start
-                CurrentPosition = spawnPos,
-                HasReachedEnd = !pathFound || path.corners.Length < 2
-            };
-            _serverMinions.Add(state);
-            
-            var unit = initialData.GetUnitCopy(i);
-            unit.IsLeader = i == 0;
-            unit.Hp = 100;
-            unit.Position = spawnPos;
-            initialData.SetUnit(i, unit);
+            initialData.SetUnit(i, new MinionUnitData { Position = spawnPos, Hp = 100 });
         }
-
         _netWaveData.Value = initialData;
     }
 
     private void Update()
     {
-        if (IsServer) UpdateServer();
-        if (IsClient) UpdateClient();
+        if (IsServer) UpdateServerTick();
     }
 
-    private void UpdateServer()
+    private void UpdateServerTick()
     {
-        if (_serverMinions == null || _serverMinions.Count == 0) return;
-
-        bool allReached = true;
         var currentData = _netWaveData.Value;
-        bool dataChanged = false;
+        bool changed = false;
+        bool allFinished = true; // 全員到着フラグ
 
-        for (int i = 0; i < _serverMinions.Count; i++)
+        for (int i = 0; i < _minionBehaviours.Count; i++)
         {
-            var minion = _serverMinions[i];
-            if (minion.HasReachedEnd) continue;
+            var behaviour = _minionBehaviours[i];
+            var unitData = currentData.GetUnitCopy(i);
 
-            allReached = false;
+            if (unitData.IsDead) continue;
 
-            if (minion.Path != null && minion.CurrentCornerIndex < minion.Path.corners.Length)
+            // 1. 個別のAIロジックを実行
+            behaviour.OnUpdateAI(ref unitData); 
+
+            // 2. 個別の到着判定を確認 (Behaviour側にプロパティを追加)
+            if (!behaviour.HasReachedDestination) 
             {
-                Vector3 targetCorner = minion.Path.corners[minion.CurrentCornerIndex];
-                Vector3 toCorner = targetCorner - minion.CurrentPosition;
-                float dist = toCorner.magnitude;
-                float moveDist = _moveSpeed * Time.deltaTime;
-
-                if (dist <= moveDist)
-                {
-                    minion.CurrentPosition = targetCorner;
-                    minion.CurrentCornerIndex++;
-                    if (minion.CurrentCornerIndex >= minion.Path.corners.Length)
-                        minion.HasReachedEnd = true;
-                }
-                else
-                {
-                    minion.CurrentPosition += toCorner.normalized * moveDist;
-                }
-
-                var unit = currentData.GetUnitCopy(i);
-                unit.Position = minion.CurrentPosition;
-                currentData.SetUnit(i, unit);
-                dataChanged = true;
+                allFinished = false; 
             }
+
+            // 3. データ反映
+            currentData.SetUnit(i, unitData);
+            changed = true;
         }
 
-        if (dataChanged) _netWaveData.Value = currentData;
-        if (allReached) NetworkObject.Despawn();
-    }
+        if (changed) _netWaveData.Value = currentData;
 
-    private void UpdateClient()
-    {
-        foreach( var minion in _visualMinions)
+        // 全員が目的地に到着（または死亡）していたら部隊を削除
+        if (allFinished)
         {
-            minion.UpdateClient(_smoothTime);
+            // Netcodeのルールに基づき、サーバー側でDespawnを実行
+            GetComponent<NetworkObject>().Despawn();
         }
     }
 }

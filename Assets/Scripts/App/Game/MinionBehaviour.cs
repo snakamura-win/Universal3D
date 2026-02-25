@@ -1,67 +1,98 @@
 using Unity.Netcode;
 using UnityEngine;
+using UnityEngine.AI;
 
+[System.Serializable]
 public struct MinionUnitData : INetworkSerializable
 {
-    // Fixed fields for max 6 minions to avoid dynamic array serialization issues
     public Vector3 Position;
     public int Hp;
-
-    public bool IsLeader;
+    public int State; // 0: Idle, 1: Moving, 2: Attacking など
+    public bool IsDead;
 
     public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
     {
         serializer.SerializeValue(ref Position);
         serializer.SerializeValue(ref Hp);
-        serializer.SerializeValue(ref IsLeader);
+        serializer.SerializeValue(ref State);
+        serializer.SerializeValue(ref IsDead);
     }
 }
 
 public class MinionBehaviour : MonoBehaviour
 {
     private int _index;
-    private NetworkMinionWave _networkMinionWave;
-    private MinionUnitData MinionUnitData => _networkMinionWave.WaveData.GetUnitCopy(_index);
-    public Vector3 ServerPosition => MinionUnitData.Position;
-    public int HP => MinionUnitData.Hp;
-    public bool IsLeader => MinionUnitData.IsLeader;
-    private Vector3 _smoothDampVelocity;
-    
-    public void SetUp( NetworkMinionWave networkMinionWave, int index )
+    private NetworkMinionWave _parent;
+    private Vector3 _smoothVelocity;
+
+    // サーバーサイドAI用変数
+    private Vector3 _targetPos;
+    private float _speed;
+    private NavMeshPath _path;
+    private int _pathIndex;
+
+    public void SetUp(NetworkMinionWave parent, int index) => (_parent, _index) = (parent, index);
+
+    public bool HasReachedDestination { get; private set; }
+
+    // サーバー: AIの初期化
+    public void InitializeAI(Vector3 start, Vector3 end, float speed)
     {
-        _networkMinionWave = networkMinionWave;
-        _index = index;
+        _targetPos = end;
+        _speed = speed;
+        _path = new NavMeshPath();
+        NavMesh.CalculatePath(start, end, NavMesh.AllAreas, _path);
+        _pathIndex = 1;
+        transform.position = start;
     }
 
-    public void SetPosition( Vector3 position )
+    // サーバー: 毎フレームの個別判断ロジック
+    public void OnUpdateAI(ref MinionUnitData data)
     {
-        var unitData = MinionUnitData;
-        unitData.Position = position;
-        _networkMinionWave.WaveData.SetUnit(_index, unitData);
-    }
-    
-    public void SetHP( int hp )
-    {
-        var unitData = MinionUnitData;
-        unitData.Hp = hp;
-        _networkMinionWave.WaveData.SetUnit(_index, unitData);
+        if (data.IsDead || HasReachedDestination) return;
+
+        if (_path != null && _pathIndex < _path.corners.Length)
+        {
+            Vector3 target = _path.corners[_pathIndex];
+            transform.position = Vector3.MoveTowards(transform.position, target, _speed * Time.deltaTime);
+            
+            if (Vector3.Distance(transform.position, target) < 0.2f)
+            {
+                _pathIndex++;
+            }
+            
+            data.Position = transform.position;
+            data.State = 1; // Moving
+        }
+        else
+        {
+            // パスの終端に達した
+            HasReachedDestination = true;
+            data.State = 0; // Idle
+        }
     }
 
-    public void SetLeader( bool isLeader )
+    private void Update()
     {
-        var unitData = MinionUnitData;
-        unitData.IsLeader = isLeader;
-        _networkMinionWave.WaveData.SetUnit(_index, unitData);
-    }
+        // サーバー・クライアント共通: 見た目の同期
+        if (_parent == null) return;
 
-    public void UpdateClient( float smoothTime)
-    {
-        // ミニオンをサーバーから受け取った位置に補完する.
-        transform.position = Vector3.SmoothDamp(
-            transform.position,
-            ServerPosition,
-            ref _smoothDampVelocity,
-            smoothTime
-        );
+        var data = _parent.WaveData.GetUnitCopy(_index);
+        if (data.IsDead) { /* 死亡演出 */ return; }
+
+        // サーバー上では transform.position は AI ですでに動いているが、
+        // クライアント上ではこの SmoothDamp でサーバー位置を追いかける
+        if (!NetworkManager.Singleton.IsServer)
+        {
+            transform.position = Vector3.SmoothDamp(
+                transform.position, 
+                data.Position, 
+                ref _smoothVelocity, 
+                0.1f
+            );
+        }
+
+        // 共通演出: 移動アニメーションなど
+        // animator.SetInteger("State", data.State);
     }
 }
