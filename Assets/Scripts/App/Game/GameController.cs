@@ -22,7 +22,6 @@ public class GameController : MonoSingleton<GameController>
     private Dictionary<ulong, NetworkMinionWave> _minionWaves = new ();
 
     private float _timer = 0;
-    [SerializeField]
     private float MinionWaveInterval = 30f;
 
     public void RegisterAndInitialPlayer(NetworkPlayer player)
@@ -74,8 +73,10 @@ public class GameController : MonoSingleton<GameController>
         _timer += Time.deltaTime;
         if ( _timer > MinionWaveInterval )
         {
-            _timer = 0;
+            Debug.Log($"SpawnMinionWave timer:{_timer} now:{Time.time}");
             SpawnMinionWave();
+            
+            _timer = 0;
         }
     }
 
@@ -92,6 +93,6 @@ public class GameController : MonoSingleton<GameController>
         // 1. Spawn with Host as owner
         var waveInstance = Instantiate(_minionWavePrefab, transform);
         waveInstance.NetworkObject.SpawnWithOwnership(NetworkManager.Singleton.LocalClientId);
-        waveInstance.SetUp(_MinionWaveRoot[0].position, _MinionWaveRoot[1].position);
+        waveInstance.SetUpServer(_MinionWaveRoot[0].position, _MinionWaveRoot[1].position);
     }
 }

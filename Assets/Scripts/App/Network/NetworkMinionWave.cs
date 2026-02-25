@@ -45,6 +45,7 @@ public class NetworkMinionWave : NetworkBehaviour
 
     private const int MaxMinions = 3;
     private readonly NetworkVariable<MinionWaveData> _netWaveData = new NetworkVariable<MinionWaveData>(writePerm: NetworkVariableWritePermission.Server);
+    public MinionWaveData WaveData => _netWaveData.Value;
 
     // Server-side state
     private class MinionServerState
@@ -58,21 +59,32 @@ public class NetworkMinionWave : NetworkBehaviour
 
     // Client-side state
     private List<MinionBehaviour> _visualMinions = new List<MinionBehaviour>();
-    private Vector3[] _smoothDampVelocities;
 
     private Vector3 _currentTargetPos;
 
     public override void OnNetworkSpawn()
     {
-        if (IsClient)
+        // ミニオンクラスを生成.
+        for (int i = 0; i < MaxMinions; i++)
         {
-            _smoothDampVelocities = new Vector3[MaxMinions];
-            // Initialize visuals if data already exists
-            UpdateVisualsCount();
+            // ミニオンクラスを生成.
+            var go = Instantiate(_minionPrefab, transform);
+            var behaviour = go.AddComponent<MinionBehaviour>();
+            behaviour.SetUp(this, i);
+            _visualMinions.Add(behaviour);
         }
     }
 
-    public void SetUp(Vector3 startPos, Vector3 endPos)
+    public override void OnNetworkDespawn()
+    {
+        foreach (var minion in _visualMinions)
+        {
+            if (minion != null) Destroy(minion.gameObject);
+        }
+        _visualMinions.Clear();
+    }
+
+    public void SetUpServer(Vector3 startPos, Vector3 endPos)
     {
         if (!IsServer) return;
 
@@ -100,7 +112,10 @@ public class NetworkMinionWave : NetworkBehaviour
                 HasReachedEnd = !pathFound || path.corners.Length < 2
             };
             _serverMinions.Add(state);
+            
             var unit = initialData.GetUnitCopy(i);
+            unit.IsLeader = i == 0;
+            unit.Hp = 100;
             unit.Position = spawnPos;
             initialData.SetUnit(i, unit);
         }
@@ -161,42 +176,9 @@ public class NetworkMinionWave : NetworkBehaviour
 
     private void UpdateClient()
     {
-        var data = _netWaveData.Value;
-        UpdateVisualsCount();
-
-        for (int i = 0; i < _visualMinions.Count; i++)
+        foreach( var minion in _visualMinions)
         {
-            Vector3 targetPos = data.GetUnitCopy(i).Position;
-            _visualMinions[i].transform.position = Vector3.SmoothDamp(
-                _visualMinions[i].transform.position,
-                targetPos,
-                ref _smoothDampVelocities[i],
-                _smoothTime
-            );
-        }
-    }
-
-    private void UpdateVisualsCount()
-    {
-        while (_visualMinions.Count < MaxMinions)
-        {
-            var go = Instantiate(_minionPrefab, transform);
-            var behaviour = go.AddComponent<MinionBehaviour>();
-            var isLeader = (_visualMinions.Count == 0); // 最初のMinionをリーダーとする.
-            behaviour.SetUp(this, isLeader);
-            _visualMinions.Add(behaviour);
-        }
-    }
-
-    public override void OnNetworkDespawn()
-    {
-        if (IsClient)
-        {
-            foreach (var minion in _visualMinions)
-            {
-                if (minion != null) Destroy(minion.gameObject);
-            }
-            _visualMinions.Clear();
+            minion.UpdateClient(_smoothTime);
         }
     }
 }
