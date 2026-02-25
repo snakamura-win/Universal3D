@@ -5,8 +5,6 @@ using UnityEngine.AI;
 
 public struct MinionWaveData : INetworkSerializable
 {
-    public int ActiveMinionCount;
-    
     // Fixed fields for max 6 minions to avoid dynamic array serialization issues
     public Vector3 Pos0;
     public Vector3 Pos1;
@@ -35,7 +33,6 @@ public struct MinionWaveData : INetworkSerializable
 
     public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
     {
-        serializer.SerializeValue(ref ActiveMinionCount);
         serializer.SerializeValue(ref Pos0);
         serializer.SerializeValue(ref Pos1);
         serializer.SerializeValue(ref Pos2);
@@ -73,7 +70,7 @@ public class NetworkMinionWave : NetworkBehaviour
         {
             _smoothDampVelocities = new Vector3[MaxMinions];
             // Initialize visuals if data already exists
-            UpdateVisualsCount(_netWaveData.Value.ActiveMinionCount);
+            UpdateVisualsCount();
         }
     }
 
@@ -85,7 +82,7 @@ public class NetworkMinionWave : NetworkBehaviour
         
         _serverMinions = new List<MinionServerState>();
         
-        var initialData = new MinionWaveData { ActiveMinionCount = MaxMinions };
+        var initialData = new MinionWaveData {};
 
         for (int i = 0; i < MaxMinions; i++)
         {
@@ -163,7 +160,7 @@ public class NetworkMinionWave : NetworkBehaviour
     private void UpdateClient()
     {
         var data = _netWaveData.Value;
-        UpdateVisualsCount(data.ActiveMinionCount);
+        UpdateVisualsCount();
 
         for (int i = 0; i < _visualMinions.Count; i++)
         {
@@ -177,13 +174,13 @@ public class NetworkMinionWave : NetworkBehaviour
         }
     }
 
-    private void UpdateVisualsCount(int count)
+    private void UpdateVisualsCount()
     {
-        while (_visualMinions.Count < count)
+        while (_visualMinions.Count < MaxMinions)
         {
             var go = Instantiate(_minionPrefab, transform);
             var behaviour = go.AddComponent<MinionBehaviour>();
-            var isLeader = count == 0;
+            var isLeader = (_visualMinions.Count == 0); // 最初のMinionをリーダーとする.
             behaviour.SetUp(this, isLeader);
             _visualMinions.Add(behaviour);
         }
