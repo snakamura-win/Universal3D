@@ -65,6 +65,8 @@ public class NetworkMinionWave : NetworkBehaviour
     private List<MinionBehaviour> _visualMinions = new List<MinionBehaviour>();
     private Vector3[] _smoothDampVelocities;
 
+    private Vector3 _currentTargetPos;
+
     public override void OnNetworkSpawn()
     {
         if (IsClient)
@@ -78,6 +80,9 @@ public class NetworkMinionWave : NetworkBehaviour
     public void SetUp(Vector3 startPos, Vector3 endPos)
     {
         if (!IsServer) return;
+
+        _currentTargetPos = endPos;
+        
         _serverMinions = new List<MinionServerState>();
         
         var initialData = new MinionWaveData { ActiveMinionCount = MaxMinions };
