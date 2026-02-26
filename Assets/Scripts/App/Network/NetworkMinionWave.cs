@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -39,11 +40,19 @@ public struct MinionWaveData : INetworkSerializable
 public class NetworkMinionWave : NetworkBehaviour
 {
     [SerializeField] private GameObject _minionPrefab;
-    [SerializeField] private float _moveSpeed = 3.5f;
+    [SerializeField] private float _moveSpeed = 2.0f;
 
-    private const int MaxMinions = 3;
+    public const int MaxMinions = 3;
+
     private readonly NetworkVariable<MinionWaveData> _netWaveData = new(writePerm: NetworkVariableWritePermission.Server);
     public MinionWaveData WaveData => _netWaveData.Value;
+
+    private IReadOnlyList<Transform> _lanePath;
+
+    private int _teamId;
+    public int TeamId => _teamId;
+    private int _laneId;
+    public int LaneId => _laneId;
 
     private Vector3 _endPos;
 
@@ -51,24 +60,27 @@ public class NetworkMinionWave : NetworkBehaviour
     private List<MinionBehaviour> _minionBehaviours = new();
 
     // Serverで生成時に初期化.
-    public void SetUpServer(Vector3 startPos, Vector3 endPos)
+    public void SetUpServer(IReadOnlyList<Transform> lanePath)
     {
         if (!IsServer) return;
+
+        _lanePath = lanePath;
 
         // SetUpServer内での配置計算例
         float spacing = 2f; // ミニオン間の距離
         Vector3[] offsets = new Vector3[]
         {
-            new Vector3(0, 0, 0),                   // リーダー（中央先頭）
-            new Vector3(-spacing, 0, -spacing),     // 左後方
-            new Vector3(spacing, 0, -spacing)       // 右後方
+            new Vector3(0, 0, 0),               // リーダー（中央先頭）
+            new Vector3(0, 0, -spacing),        // 2番目
+            new Vector3(0, 0, -2*spacing)       // 3番目
         };
-
-        Debug.Log($"NetworkMinionWave SetUpServer IsClient:{IsClient} IsServer:{IsServer}");
 
         var initialData = new MinionWaveData();
         for (int i = 0; i < MaxMinions; i++)
         {
+            var startPos = _lanePath.First<Transform>().position;
+            var endPos = _lanePath.Last<Transform>().position;
+
             // 目標地点(endPos)への向きを考慮してオフセットを回転させる
             Vector3 direction = (endPos - startPos).normalized;
             Quaternion rotation = Quaternion.LookRotation(direction);
@@ -76,6 +88,8 @@ public class NetworkMinionWave : NetworkBehaviour
             spawnPos.y = startPos.y;
 
             _endPos = endPos;
+
+            Debug.Log($"NetworkMinionWave SetUpServer spawnPos[{i}]:{spawnPos}");
 
             initialData.SetUnit(i, new MinionUnitData { Position = spawnPos, Hp = 100 });
         }
@@ -87,15 +101,7 @@ public class NetworkMinionWave : NetworkBehaviour
         // 変数更新時のイベントを購読
         _netWaveData.OnValueChanged += OnWaveDataChanged;
         _netWaveData.OnValueChanged += OnFirstDataChanged;
-
-        var gController = GameController.Instance;
-        if (gController != null && IsServer)
-        {
-            // GameControllerで登録&SetUpServerが呼ばれVariableに変更がはいる.
-            gController.RegisterAndInitialMinionWave(this);
-        }
-
-        Debug.Log($"NetworkMinionWave OnNetworkSpawn IsClient:{IsClient} IsServer:{IsServer}");
+        Debug.Log($"NetworkMinionWave OnNetworkSpawn waveData:{_netWaveData.Value.GetUnitCopy(0).Position}");
 
     }
 
@@ -110,7 +116,7 @@ public class NetworkMinionWave : NetworkBehaviour
         {
             // GameControllerから各種パラメータをセット.
             // Variableの変更がはいります。
-            gController.UnRegisterMinionWave(this);
+            gController.MinionWaveController.UnRegisterMinionWave(this);
         }
     }
 
@@ -124,10 +130,12 @@ public class NetworkMinionWave : NetworkBehaviour
             behaviour.SetUp(this, i);
             _minionBehaviours.Add(behaviour);
 
+            Debug.Log($"NetworkMinionWave OnFirstDataChanged spawnPos[{i}]:{newData.GetUnitCopy(i).Position}");
+
             if ( IsServer )
             {
                 // 各個体に初期目標パスを与える
-                behaviour.InitializeAI(_netWaveData.Value.GetUnitCopy(i).Position, _endPos, _moveSpeed);
+                behaviour.InitializeAI(_lanePath, _moveSpeed);
             }
         }
 
@@ -179,5 +187,27 @@ public class NetworkMinionWave : NetworkBehaviour
             // Netcodeのルールに基づき、サーバー側でDespawnを実行
             GetComponent<NetworkObject>().Despawn();
         }
+    }
+
+    // 経路補正 (Server -> OtherClient)
+    [Rpc(SendTo.Everyone, Delivery = RpcDelivery.Reliable)]
+    public void InitializeClientRpc(int teamId, int laneId)
+    {
+        _teamId = teamId;
+        _laneId = laneId;
+
+        var gController = GameController.Instance;
+        if (gController != null && IsServer)
+        {
+            // GameControllerで登録&SetUpServerが呼ばれVariableに変更がはいる.
+            gController.MinionWaveController.RegisterAndInitialMinionWave(this);
+        }
+    }
+
+    // 経路補正 (Client -> Server)
+    [Rpc(SendTo.Server, Delivery = RpcDelivery.Reliable)]
+    public void ReadyClientRpc(RpcParams rpcParams = default)
+    {
+        // クライアント側で準備できたらサーバーへ通知.
     }
 }

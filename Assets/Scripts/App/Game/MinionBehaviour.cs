@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Linq;
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.AI;
@@ -30,8 +32,10 @@ public class MinionBehaviour : MonoBehaviour
     // サーバーサイドAI用変数
     private Vector3 _targetPos;
     private float _speed;
-    private NavMeshPath _path;
-    private int _pathIndex;
+    private NavMeshPath _naviMeshPath;
+    private int _movePathIndex;
+    private IReadOnlyList<Transform> _lanePath;
+    private int _lanePathIndex;
 
     public void SetUp(NetworkMinionWave parent, int index)
     {
@@ -41,19 +45,25 @@ public class MinionBehaviour : MonoBehaviour
 
         // 生成時に初期位置をセット.
         transform.position = GetUnitCopy().Position;
+        Debug.Log($"MinionBehaviour SetUp index:{_index} pos:{transform.position}");
     }
     
     public bool HasReachedDestination { get; private set; }
 
     // サーバー: AIの初期化
-    public void InitializeAI(Vector3 start, Vector3 end, float speed)
+    public void InitializeAI(IReadOnlyList<Transform> lanePath, float speed)
     {
-        _targetPos = end;
+        _lanePath = lanePath;
+        
         _speed = speed;
-        _path = new NavMeshPath();
-        NavMesh.CalculatePath(start, end, NavMesh.AllAreas, _path);
-        _pathIndex = 1;
-        transform.position = start;
+        _naviMeshPath = new NavMeshPath();
+
+        // 最初の目的地までのパスを計算しておく.
+        _lanePathIndex = 0;
+        _targetPos = lanePath[_lanePathIndex].position;
+        NavMesh.CalculatePath(transform.position, _targetPos, NavMesh.AllAreas, _naviMeshPath);
+
+        _movePathIndex = 1;
     }
 
     // サーバー: 毎フレームの個別判断ロジック
@@ -61,14 +71,14 @@ public class MinionBehaviour : MonoBehaviour
     {
         if (data.IsDead || HasReachedDestination) return;
 
-        if (_path != null && _pathIndex < _path.corners.Length)
+        if (_lanePath != null && _movePathIndex < _naviMeshPath.corners.Length)
         {
-            Vector3 target = _path.corners[_pathIndex];
+            Vector3 target = _naviMeshPath.corners[_movePathIndex];
             transform.position = Vector3.MoveTowards(transform.position, target, _speed * Time.deltaTime);
             
             if (Vector3.Distance(transform.position, target) < 0.2f)
             {
-                _pathIndex++;
+                _movePathIndex++;
             }
             
             data.Position = transform.position;
@@ -76,9 +86,23 @@ public class MinionBehaviour : MonoBehaviour
         }
         else
         {
-            // パスの終端に達した
-            HasReachedDestination = true;
-            data.State = 0; // Idle
+            _lanePathIndex++;
+            if ( _lanePathIndex < _lanePath.Count )
+            {
+                // 次の目的地設定へ.
+                _targetPos = _lanePath[_lanePathIndex].position;
+                NavMesh.CalculatePath(transform.position, _targetPos, NavMesh.AllAreas, _naviMeshPath);
+
+                _movePathIndex = 1;
+
+                // TODO:1フレーム移動がとまるのであとで調整.
+            }
+            else
+            {
+                // 最終目的地に到達.
+                HasReachedDestination = true;
+                data.State = 0; // Idle
+            }
         }
     }
 

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using Unity.Netcode;
 using UnityEngine;
 public class GameController : MonoSingleton<GameController>
@@ -13,16 +14,30 @@ public class GameController : MonoSingleton<GameController>
     private List<Transform> _spawnPoint = new ();
 
     [SerializeField]
-    private List<Transform> _MinionWaveRoot = new ();
+    private List<Transform> _topLane = new ();
+    public IReadOnlyList<Transform> TopLane => _topLane;
+
+    [SerializeField]
+    private List<Transform> _middleLane = new ();
+    public IReadOnlyList<Transform> MiddleLane => _middleLane;
+
+    [SerializeField]
+    private List<Transform> _bottomLane = new ();
+    public IReadOnlyList<Transform> BottomLane => _bottomLane;
 
     [SerializeField]
     private NetworkMinionWave _minionWavePrefab;
 
-    private Dictionary<ulong, NetworkPlayer> _players = new ();
-    private Dictionary<ulong, NetworkMinionWave> _minionWaves = new ();
+    private MinionWaveController _waveController;
+    public MinionWaveController MinionWaveController => _waveController;
 
-    private float _timer = 0;
-    private float MinionWaveInterval = 30f;
+    private Dictionary<ulong, NetworkPlayer> _players = new ();
+
+    protected override void Awake()
+    {
+        base.Awake();
+        _waveController = gameObject.AddComponent<MinionWaveController>();
+    }
 
     public void RegisterAndInitialPlayer(NetworkPlayer player)
     {
@@ -46,18 +61,6 @@ public class GameController : MonoSingleton<GameController>
         _players.Remove(player.OwnerClientId);
     }
 
-    public void RegisterAndInitialMinionWave(NetworkMinionWave minionWave)
-    {
-        var isAdd = _minionWaves.TryAdd( minionWave.NetworkObjectId, minionWave);
-        
-        minionWave.SetUpServer(_MinionWaveRoot[0].position, _MinionWaveRoot[1].position);
-    }
-
-    public void UnRegisterMinionWave(NetworkMinionWave minionWave)
-    {
-        _minionWaves.Remove(minionWave.NetworkObjectId);
-    }
-
     public Transform GetSpawnTransform( int temaNo )
     {
         if ( _spawnPoint.Count > temaNo )
@@ -69,19 +72,7 @@ public class GameController : MonoSingleton<GameController>
         return transform;
     }
 
-    public void Update()
-    {
-        _timer += Time.deltaTime;
-        if ( _timer > MinionWaveInterval )
-        {
-            Debug.Log($"SpawnMinionWave timer:{_timer} now:{Time.time}");
-            SpawnMinionWave();
-            
-            _timer = 0;
-        }
-    }
-
-    public void SpawnMinionWave()
+    public void SpawnMinionWave(int teamId, int laneId)
     {
         if (!_networkController.IsServer) return;
 
@@ -91,9 +82,27 @@ public class GameController : MonoSingleton<GameController>
             return;
         }
 
-        // 1. Spawn with Host as owner
-        var waveInstance = Instantiate(_minionWavePrefab, transform);
-        waveInstance.NetworkObject.SpawnWithOwnership(NetworkManager.Singleton.LocalClientId);
-    }
+        // サーバー側で生成してSpawnOwner割当.
+        var waveInstance = Instantiate(_minionWavePrefab);
 
+        var path = MinionWaveController.GetLane(teamId, laneId);
+
+        // Variableの初期化.
+        // ここで初期化しておくと各クライアントのNetworkSpawn時に初期値としてわたる.
+        for( int i = 0; i < NetworkMinionWave.MaxMinions; ++i)
+        {
+            var unit = waveInstance.WaveData.GetUnitCopy(i);
+            unit.Hp = 99;
+            unit.Position = path.First<Transform>().position;
+            unit.IsDead = false;
+        }
+
+        Debug.Log($"SpawnMinionWave teamId:{teamId} laneId:{laneId} Pos:{path.First<Transform>().position}");
+        
+        waveInstance.NetworkObject.SpawnWithOwnership(NetworkManager.Singleton.LocalClientId);
+
+        // 初期化パラメータをPRCでおくる.
+        // Variableに含まない定常的なデータはRPCでおくる.
+        waveInstance.InitializeClientRpc(teamId,laneId);
+    }
 }
