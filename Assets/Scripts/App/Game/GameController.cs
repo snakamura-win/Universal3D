@@ -49,7 +49,8 @@ public class GameController : MonoSingleton<GameController>
     public void RegisterAndInitialMinionWave(NetworkMinionWave minionWave)
     {
         var isAdd = _minionWaves.TryAdd( minionWave.NetworkObjectId, minionWave);
-        //minionWave.SetUp(_MinionWaveRoot[0].position, _MinionWaveRoot[1].position);
+        
+        minionWave.SetUpServer(_MinionWaveRoot[0].position, _MinionWaveRoot[1].position);
     }
 
     public void UnRegisterMinionWave(NetworkMinionWave minionWave)
@@ -93,6 +94,6 @@ public class GameController : MonoSingleton<GameController>
         // 1. Spawn with Host as owner
         var waveInstance = Instantiate(_minionWavePrefab, transform);
         waveInstance.NetworkObject.SpawnWithOwnership(NetworkManager.Singleton.LocalClientId);
-        waveInstance.SetUpServer(_MinionWaveRoot[0].position, _MinionWaveRoot[1].position);
     }
+
 }

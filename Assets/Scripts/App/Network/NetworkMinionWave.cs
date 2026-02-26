@@ -1,7 +1,6 @@
 using System.Collections.Generic;
 using Unity.Netcode;
 using UnityEngine;
-using UnityEngine.AI;
 
 public struct MinionWaveData : INetworkSerializable
 {
@@ -46,36 +45,98 @@ public class NetworkMinionWave : NetworkBehaviour
     private readonly NetworkVariable<MinionWaveData> _netWaveData = new(writePerm: NetworkVariableWritePermission.Server);
     public MinionWaveData WaveData => _netWaveData.Value;
 
+    private Vector3 _endPos;
+
     // 個体Behaviourの参照リスト
     private List<MinionBehaviour> _minionBehaviours = new();
 
+    // Serverで生成時に初期化.
+    public void SetUpServer(Vector3 startPos, Vector3 endPos)
+    {
+        if (!IsServer) return;
+
+        // SetUpServer内での配置計算例
+        float spacing = 2f; // ミニオン間の距離
+        Vector3[] offsets = new Vector3[]
+        {
+            new Vector3(0, 0, 0),                   // リーダー（中央先頭）
+            new Vector3(-spacing, 0, -spacing),     // 左後方
+            new Vector3(spacing, 0, -spacing)       // 右後方
+        };
+
+        Debug.Log($"NetworkMinionWave SetUpServer IsClient:{IsClient} IsServer:{IsServer}");
+
+        var initialData = new MinionWaveData();
+        for (int i = 0; i < MaxMinions; i++)
+        {
+            // 目標地点(endPos)への向きを考慮してオフセットを回転させる
+            Vector3 direction = (endPos - startPos).normalized;
+            Quaternion rotation = Quaternion.LookRotation(direction);
+            Vector3 spawnPos = startPos + (rotation * offsets[i]);
+            spawnPos.y = startPos.y;
+
+            _endPos = endPos;
+
+            initialData.SetUnit(i, new MinionUnitData { Position = spawnPos, Hp = 100 });
+        }
+        _netWaveData.Value = initialData;
+    }
+
     public override void OnNetworkSpawn()
     {
+        // 変数更新時のイベントを購読
+        _netWaveData.OnValueChanged += OnWaveDataChanged;
+        _netWaveData.OnValueChanged += OnFirstDataChanged;
+
+        var gController = GameController.Instance;
+        if (gController != null && IsServer)
+        {
+            // GameControllerで登録&SetUpServerが呼ばれVariableに変更がはいる.
+            gController.RegisterAndInitialMinionWave(this);
+        }
+
+        Debug.Log($"NetworkMinionWave OnNetworkSpawn IsClient:{IsClient} IsServer:{IsServer}");
+
+    }
+
+    public override void OnNetworkDespawn()
+    {
+        // 変数更新時のイベントを購読
+        _netWaveData.OnValueChanged -= OnWaveDataChanged;
+        _netWaveData.OnValueChanged -= OnFirstDataChanged;
+        
+        var gController = GameController.Instance;
+        if (gController != null && IsServer)
+        {
+            // GameControllerから各種パラメータをセット.
+            // Variableの変更がはいります。
+            gController.UnRegisterMinionWave(this);
+        }
+    }
+
+    private void OnFirstDataChanged(MinionWaveData oldData, MinionWaveData newData)
+    {
+        // 初回同期対応.
         for (int i = 0; i < MaxMinions; i++)
         {
             var go = Instantiate(_minionPrefab, transform);
             var behaviour = go.AddComponent<MinionBehaviour>();
             behaviour.SetUp(this, i);
             _minionBehaviours.Add(behaviour);
+
+            if ( IsServer )
+            {
+                // 各個体に初期目標パスを与える
+                behaviour.InitializeAI(_netWaveData.Value.GetUnitCopy(i).Position, _endPos, _moveSpeed);
+            }
         }
+
+        _netWaveData.OnValueChanged -= OnFirstDataChanged;
     }
 
-    public void SetUpServer(Vector3 startPos, Vector3 endPos)
+    private void OnWaveDataChanged(MinionWaveData oldData, MinionWaveData newData)
     {
-        if (!IsServer) return;
-
-        var initialData = new MinionWaveData();
-        for (int i = 0; i < MaxMinions; i++)
-        {
-            Vector3 spawnPos = startPos + (Random.insideUnitSphere * 2f);
-            spawnPos.y = startPos.y;
-
-            // 各個体に初期目標パスを与える
-            _minionBehaviours[i].InitializeAI(spawnPos, endPos, _moveSpeed);
-
-            initialData.SetUnit(i, new MinionUnitData { Position = spawnPos, Hp = 100 });
-        }
-        _netWaveData.Value = initialData;
+        // パラメータの同期が走ったときによばれる.
     }
 
     private void Update()

@@ -23,6 +23,8 @@ public class MinionBehaviour : MonoBehaviour
 {
     private int _index;
     private NetworkMinionWave _parent;
+    private MinionUnitData GetUnitCopy() => _parent.WaveData.GetUnitCopy(_index);
+
     private Vector3 _smoothVelocity;
 
     // サーバーサイドAI用変数
@@ -31,8 +33,16 @@ public class MinionBehaviour : MonoBehaviour
     private NavMeshPath _path;
     private int _pathIndex;
 
-    public void SetUp(NetworkMinionWave parent, int index) => (_parent, _index) = (parent, index);
+    public void SetUp(NetworkMinionWave parent, int index)
+    {
+        _parent = parent;
+        _index = index;
+        _smoothVelocity = Vector3.zero;
 
+        // 生成時に初期位置をセット.
+        transform.position = GetUnitCopy().Position;
+    }
+    
     public bool HasReachedDestination { get; private set; }
 
     // サーバー: AIの初期化
@@ -77,7 +87,7 @@ public class MinionBehaviour : MonoBehaviour
         // サーバー・クライアント共通: 見た目の同期
         if (_parent == null) return;
 
-        var data = _parent.WaveData.GetUnitCopy(_index);
+        var data = GetUnitCopy();
         if (data.IsDead) { /* 死亡演出 */ return; }
 
         // サーバー上では transform.position は AI ですでに動いているが、
