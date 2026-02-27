@@ -273,7 +273,11 @@ public class NetworkMinionWave : NetworkBehaviour
             }
             else
             {
-                // 移動ロジック内で 1(Moving) or 0(Idle) に更新される
+                // 攻撃対象がいなくなった、またはリーダー交代などで攻撃中断の場合はIdleに戻す
+                if (unitData.State == MinionState.Attacking)
+                {
+                    unitData.State = MinionState.Idle;
+                }
             }
 
             // 1. 個別のAIロジックを実行 (攻撃中は移動ロジックをスキップ)
