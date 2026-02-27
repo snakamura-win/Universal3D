@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Unity.Netcode;
 using UnityEngine;
+using UnityEngine.AI;
 
 public struct MinionWaveInitialData : INetworkSerializable
 {
@@ -71,6 +72,10 @@ public class NetworkMinionWave : NetworkBehaviour
     public int LaneId => _laneId;
 
     private MinionBehaviour _leaderMinion;
+    
+    private NavMeshPath _waveNavMeshPath;
+    private int _wavePathCornerIndex;
+    private int _lanePathIndex;
 
     // Serverで生成時に初期化.
     public void SetUpServer(int teamId, int laneId)
@@ -89,7 +94,7 @@ public class NetworkMinionWave : NetworkBehaviour
         // ミニオンのサーバー側初期化.
         for(int i =0; i < MaxMinions; ++i)
         {
-            _minionBehaviours[i].InitializeAI(_lanePath, _moveSpeed);
+            _minionBehaviours[i].InitializeAI(_moveSpeed);
         }
         
         // 陣形とリーダーの初期化
@@ -198,6 +203,15 @@ public class NetworkMinionWave : NetworkBehaviour
             RefreshFormation();
         }
 
+        // リーダーの移動目標地点を算出
+        Vector3 leaderTargetPos = Vector3.zero;
+        bool leaderIsMoving = false;
+        if (_leaderMinion != null && !currentData.GetUnitCopy(_leaderMinion.Index).IsDead)
+        {
+            UpdateWavePathLogic(_leaderMinion.transform.position, out leaderTargetPos, out leaderIsMoving);
+            _leaderMinion.SetLeaderMoveTarget(leaderTargetPos, !leaderIsMoving);
+        }
+
         bool changed = false;
         bool allFinished = true; // 全員到着フラグ
 
@@ -232,6 +246,84 @@ public class NetworkMinionWave : NetworkBehaviour
         }
     }
 
+    // Wave全体の経路進行ロジック
+    private void UpdateWavePathLogic(Vector3 currentLeaderPos, out Vector3 targetPos, out bool isMoving)
+    {
+        targetPos = currentLeaderPos;
+        isMoving = false;
+
+        if (_lanePath == null || _lanePath.Count == 0) return;
+        
+        // 最終目的地を超えている場合
+        if (_lanePathIndex >= _lanePath.Count) return;
+
+        // 経路が未計算、または無効な場合は計算する
+        if (_waveNavMeshPath == null || _waveNavMeshPath.status != NavMeshPathStatus.PathComplete || _waveNavMeshPath.corners.Length == 0)
+        {
+            CalculatePathToNextWaypoint(currentLeaderPos);
+            if (_waveNavMeshPath.status != NavMeshPathStatus.PathComplete) return;
+        }
+
+        // 現在目指すべきコーナーを取得
+        // corners[0]は通常スタート地点なので、corners[1]以降を目指す
+        Vector3 currentTargetCorner = _waveNavMeshPath.corners[_wavePathCornerIndex];
+        
+        // コーナーに到達したか判定
+        if (Vector3.Distance(currentLeaderPos, currentTargetCorner) < 0.5f)
+        {
+            _wavePathCornerIndex++;
+            
+            // パスの終端（＝現在のLanePathターゲット）に到達したか
+            if (_wavePathCornerIndex >= _waveNavMeshPath.corners.Length)
+            {
+                _lanePathIndex++;
+                if (_lanePathIndex < _lanePath.Count)
+                {
+                    // 次のウェイポイントへ経路再計算
+                    CalculatePathToNextWaypoint(currentLeaderPos);
+                    // 計算直後はコーナーインデックスをリセット済み
+                    if (_waveNavMeshPath.corners.Length > 0)
+                    {
+                        targetPos = _waveNavMeshPath.corners[_wavePathCornerIndex];
+                        isMoving = true;
+                    }
+                }
+                else
+                {
+                    // 全行程終了
+                    isMoving = false;
+                }
+            }
+            else
+            {
+                targetPos = _waveNavMeshPath.corners[_wavePathCornerIndex];
+                isMoving = true;
+            }
+        }
+        else
+        {
+            targetPos = currentTargetCorner;
+            isMoving = true;
+        }
+    }
+
+    private void CalculatePathToNextWaypoint(Vector3 startPos)
+    {
+        if (_lanePathIndex >= _lanePath.Count) return;
+
+        if (_waveNavMeshPath == null) _waveNavMeshPath = new NavMeshPath();
+
+        NavMesh.CalculatePath(startPos, _lanePath[_lanePathIndex].position, NavMesh.AllAreas, _waveNavMeshPath);
+
+        // コーナーインデックスのリセット
+        // corners[0]は現在地(startPos)に近い場所になるため、移動先は1から
+        _waveNavMeshPath = _waveNavMeshPath; // (念のため代入、不要だが明示)
+        _wavePathCornerIndex = 1;
+        
+        // パスが短すぎる（すでにゴール上など）場合のガード
+        if (_wavePathCornerIndex >= _waveNavMeshPath.corners.Length) _wavePathCornerIndex = 0;
+    }
+
     // 陣形と役割の再構築
     private void RefreshFormation()
     {
@@ -248,6 +340,9 @@ public class NetworkMinionWave : NetworkBehaviour
         }
 
         if (aliveMinions.Count == 0) return;
+
+        // リーダーが変わる可能性があるため、経路を再計算させる
+        _waveNavMeshPath = null;
 
         // 先頭をリーダーに設定
         _leaderMinion = aliveMinions[0];

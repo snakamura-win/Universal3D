@@ -32,10 +32,6 @@ public class MinionBehaviour : MonoBehaviour
     // サーバーサイドAI用変数
     private Vector3 _targetPos;
     private float _speed;
-    private NavMeshPath _naviMeshPath;
-    private int _movePathIndex;
-    private IReadOnlyList<Transform> _lanePath;
-    private int _lanePathIndex;
     
     private bool _isLeader;
     private MinionBehaviour _leaderMinion;
@@ -62,54 +58,23 @@ public class MinionBehaviour : MonoBehaviour
         _leaderMinion = leader;
         _formationOffset = offset;
 
-        if (_isLeader)
-        {
-            // リーダーになった場合、経路が未計算なら計算する
-            if (_naviMeshPath == null || _naviMeshPath.status != NavMeshPathStatus.PathComplete)
-            {
-                RecalculatePath();
-            }
-        }
+        // リーダーになった際の経路計算トリガーはWave側で行うため削除
     }
 
-    private void RecalculatePath()
+    // Wave側からリーダーの移動先を指定する
+    public void SetLeaderMoveTarget(Vector3 target, bool isFinished)
     {
-        if (_lanePath == null) return;
-
-        // 途中からリーダーになった場合、一番近いウェイポイントを探してそこから再開する
-        if (_lanePathIndex == 0 && Vector3.Distance(transform.position, _lanePath[0].position) > 5.0f)
-        {
-            float minDst = float.MaxValue;
-            int closest = 0;
-            for(int i=0; i<_lanePath.Count; i++)
-            {
-                float d = Vector3.Distance(transform.position, _lanePath[i].position);
-                if (d < minDst) { minDst = d; closest = i; }
-            }
-            _lanePathIndex = closest;
-        }
-
-        if (_lanePathIndex >= _lanePath.Count)
-        {
-            HasReachedDestination = true;
-            return;
-        }
-
-        _targetPos = _lanePath[_lanePathIndex].position;
-        NavMesh.CalculatePath(transform.position, _targetPos, NavMesh.AllAreas, _naviMeshPath);
-        _movePathIndex = 1;
+        if (!_isLeader) return;
+        
+        _targetPos = target;
+        HasReachedDestination = isFinished;
     }
 
     // サーバー: AIの初期化
-    public void InitializeAI(IReadOnlyList<Transform> lanePath, float speed)
+    public void InitializeAI(float speed)
     {
-        _lanePath = lanePath;
-        
         _speed = speed;
-        _naviMeshPath = new NavMeshPath();
-
-        _lanePathIndex = 0;
-        // ここでのパス計算は削除し、SetRoleで行う
+        HasReachedDestination = false;
     }
 
     // サーバー: 毎フレームの個別判断ロジック
@@ -117,45 +82,16 @@ public class MinionBehaviour : MonoBehaviour
     {
         if (data.IsDead || HasReachedDestination) return;
 
-        if (_lanePath==null) return;
-
         if (_isLeader)
         {
-            // リーダー: NavMeshパスに沿って移動
-            if (_naviMeshPath.corners.Length == 0 && !HasReachedDestination)
-            {
-                RecalculatePath();
-                if (_naviMeshPath.corners.Length == 0) return;
-            }
-
-            if (_movePathIndex < _naviMeshPath.corners.Length)
-            {
-                Vector3 target = _naviMeshPath.corners[_movePathIndex];
-                transform.position = Vector3.MoveTowards(transform.position, target, _speed * Time.deltaTime);
-                
-                if (Vector3.Distance(transform.position, target) < 0.2f)
-                {
-                    _movePathIndex++;
-                }
-                
-                data.Position = transform.position;
-                data.State = 1; // Moving
-            }
-            else
-            {
-                _lanePathIndex++;
-                if ( _lanePathIndex < _lanePath.Count )
-                {
-                    // 次の目的地設定へ.
-                    RecalculatePath();
-                }
-                else
-                {
-                    // 最終目的地に到達.
-                    HasReachedDestination = true;
-                    data.State = 0; // Idle
-                }
-            }
+            // リーダー: Waveから指定された直近のターゲットへ移動
+            // 経路計算ロジックはWave側に移譲済み
+            transform.position = Vector3.MoveTowards(transform.position, _targetPos, _speed * Time.deltaTime);
+            
+            data.Position = transform.position;
+            data.State = 1; // Moving
+            
+            // 到着判定はWave側で行い、SetLeaderMoveTarget経由でHasReachedDestinationが更新される
         }
         else
         {
