@@ -28,12 +28,27 @@ public class MinionWaveController : MonoBehaviour
 
     private float _timer = 20f;
     private float MinionWaveInterval = 30f;
+    private int GetEnemyTeamId(int teamId) => (teamId + 1) % 2;
 
     private Dictionary<ulong, NetworkMinionWave> _minionWaves = new ();
+    private Dictionary<int, IReadOnlyList<NetworkMinionWave>> _minionTeams = new ();
+    public IReadOnlyList<NetworkMinionWave> GetMinionWaves(int teamId) => _minionTeams[teamId];
+    public IReadOnlyList<NetworkMinionWave> GetAllyTeamWaves(int teamId) => _minionTeams[teamId];
+    public IReadOnlyList<NetworkMinionWave> GetEnemyTeamMinionWaves(int teamId) => _minionTeams[GetEnemyTeamId(teamId)];
 
     public void RegisterAndInitialMinionWave(NetworkMinionWave minionWave)
     {
-        var isAdd = _minionWaves.TryAdd( minionWave.NetworkObjectId, minionWave);
+        _minionWaves.TryAdd( minionWave.NetworkObjectId, minionWave);
+        if(_minionTeams.TryGetValue(minionWave.TeamId, out var list))
+        {
+            if (list.Contains<NetworkMinionWave>(minionWave) ) return;
+            list.Append(minionWave);
+        }
+        else
+        {
+            _minionTeams.Add(minionWave.TeamId, new List<NetworkMinionWave>());
+            _minionTeams[minionWave.TeamId].Append(minionWave);
+        }
     }
 
     public void UnRegisterMinionWave(NetworkMinionWave minionWave)

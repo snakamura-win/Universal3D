@@ -53,6 +53,8 @@ public struct MinionWaveData : INetworkSerializable
 public class NetworkMinionWave : NetworkBehaviour
 {
     public const int MaxMinions = 3;
+    public const float AttackRange = 10f; //攻撃・索敵範囲.
+    public const float FollowRange = 5f;  // 
 
     [SerializeField] private GameObject _minionPrefab;
     [SerializeField] private float _moveSpeed = 2.0f;

@@ -61,6 +61,14 @@ public class MinionBehaviour : MonoBehaviour
         // リーダーになった際の経路計算トリガーはWave側で行うため削除
     }
 
+    // Damage処理
+    public void SetDamage(int damage)
+    {
+        var data = GetUnitCopy();
+        data.Hp -= damage;
+        if (data.Hp <= 0) data.IsDead = true;
+    }
+
     // Wave側からリーダーの移動先を指定する
     public void SetLeaderMoveTarget(Vector3 target, bool isFinished)
     {
