@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Linq;
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.AI;
@@ -25,7 +24,7 @@ public class MinionBehaviour : MonoBehaviour
 {
     private int _index;
     private NetworkMinionWave _parent;
-    private MinionUnitData GetUnitCopy() => _parent.WaveData.GetUnitCopy(_index);
+    public MinionUnitData GetUnitCopy() => _parent.WaveData.GetUnitCopy(_index);
 
     private Vector3 _smoothVelocity;
 
@@ -71,7 +70,9 @@ public class MinionBehaviour : MonoBehaviour
     {
         if (data.IsDead || HasReachedDestination) return;
 
-        if (_lanePath != null && _movePathIndex < _naviMeshPath.corners.Length)
+        if (_lanePath==null) return;
+
+        if (_movePathIndex < _naviMeshPath.corners.Length)
         {
             Vector3 target = _naviMeshPath.corners[_movePathIndex];
             transform.position = Vector3.MoveTowards(transform.position, target, _speed * Time.deltaTime);

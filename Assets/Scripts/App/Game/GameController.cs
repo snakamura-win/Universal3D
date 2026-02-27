@@ -84,25 +84,12 @@ public class GameController : MonoSingleton<GameController>
 
         // サーバー側で生成してSpawnOwner割当.
         var waveInstance = Instantiate(_minionWavePrefab);
-
-        var path = MinionWaveController.GetLane(teamId, laneId);
-
-        // Variableの初期化.
-        // ここで初期化しておくと各クライアントのNetworkSpawn時に初期値としてわたる.
-        for( int i = 0; i < NetworkMinionWave.MaxMinions; ++i)
-        {
-            var unit = waveInstance.WaveData.GetUnitCopy(i);
-            unit.Hp = 99;
-            unit.Position = path.First<Transform>().position;
-            unit.IsDead = false;
-        }
-
-        Debug.Log($"SpawnMinionWave teamId:{teamId} laneId:{laneId} Pos:{path.First<Transform>().position}");
-        
         waveInstance.NetworkObject.SpawnWithOwnership(NetworkManager.Singleton.LocalClientId);
-
-        // 初期化パラメータをPRCでおくる.
-        // Variableに含まない定常的なデータはRPCでおくる.
-        waveInstance.InitializeClientRpc(teamId,laneId);
+        
+        // Spawnと同時におくるVariableの初期化.
+        // ここでのVariableの変更はクライアントのSpawn時に取得可能.
+        // HostだけはSetUpServerの中でInitial実行されます。
+        waveInstance.SetUpServer(teamId, laneId);
+        Debug.Log($"SpawnMinionWave teamId:{teamId} laneId:{laneId}");
     }
 }

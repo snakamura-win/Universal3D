@@ -36,18 +36,6 @@ public class MinionWaveController : MonoBehaviour
     public void RegisterAndInitialMinionWave(NetworkMinionWave minionWave)
     {
         var isAdd = _minionWaves.TryAdd( minionWave.NetworkObjectId, minionWave);
-
-        // ミニオンにレーンを割り当てる.
-        var teamId = minionWave.TeamId;
-        var laneId = minionWave.LaneId;
-
-        var gnController = GameNetworkController.Instance;
-        if (gnController.IsServer )
-        {
-            // レーンの決定.
-            var laneList = GetLane(teamId, laneId);
-            minionWave.SetUpServer(laneList);
-        }
     }
 
     public void UnRegisterMinionWave(NetworkMinionWave minionWave)
