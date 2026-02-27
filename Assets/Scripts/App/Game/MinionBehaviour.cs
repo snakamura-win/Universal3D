@@ -8,7 +8,7 @@ public struct MinionUnitData : INetworkSerializable
 {
     public Vector3 Position;
     public int Hp;
-    public int State; // 0: Idle, 1: Moving, 2: Attacking など
+    public MinionState State;
     public bool IsDead;
 
     public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
@@ -64,9 +64,11 @@ public class MinionBehaviour : MonoBehaviour
     // Damage処理
     public void SetDamage(int damage)
     {
-        var data = GetUnitCopy();
-        data.Hp -= damage;
-        if (data.Hp <= 0) data.IsDead = true;
+        // 親のNetworkMinionWaveにダメージ適用を依頼する
+        if (_parent != null)
+        {
+            _parent.ApplyDamage(_index, damage);
+        }
     }
 
     // Wave側からリーダーの移動先を指定する
@@ -88,7 +90,12 @@ public class MinionBehaviour : MonoBehaviour
     // サーバー: 毎フレームの個別判断ロジック
     public void OnUpdateAI(ref MinionUnitData data)
     {
-        if (data.IsDead || HasReachedDestination) return;
+        if (data.IsDead) return;
+        
+        // 攻撃中(State=2)の場合は移動ロジックを行わない
+        if (data.State == MinionState.Attacking) return;
+
+        if (HasReachedDestination) return;
 
         if (_isLeader)
         {
@@ -97,7 +104,7 @@ public class MinionBehaviour : MonoBehaviour
             transform.position = Vector3.MoveTowards(transform.position, _targetPos, _speed * Time.deltaTime);
             
             data.Position = transform.position;
-            data.State = 1; // Moving
+            data.State = MinionState.Moving; // Moving
             
             // 到着判定はWave側で行い、SetLeaderMoveTarget経由でHasReachedDestinationが更新される
         }
@@ -116,13 +123,13 @@ public class MinionBehaviour : MonoBehaviour
                 transform.position = Vector3.MoveTowards(transform.position, targetPos, _speed * Time.deltaTime);
                 
                 data.Position = transform.position;
-                data.State = 1;
+                data.State = MinionState.Moving;
 
                 // リーダーが到着済みで、かつ自分も定位置に近ければ到着とみなす
                 if (_leaderMinion.HasReachedDestination && Vector3.Distance(transform.position, targetPos) < 0.2f)
                 {
                     HasReachedDestination = true;
-                    data.State = 0;
+                    data.State = MinionState.Idle;
                 }
             }
         }
@@ -134,7 +141,13 @@ public class MinionBehaviour : MonoBehaviour
         if (_parent == null) return;
 
         var data = GetUnitCopy();
-        if (data.IsDead) { /* 死亡演出 */ return; }
+        if (data.IsDead) { 
+            var renderer = GetComponentInChildren<Renderer>();
+            if (renderer != null) renderer.enabled = false;
+            
+            /* 死亡演出 */
+            return;
+        }
 
         // サーバー上では transform.position は AI ですでに動いているが、
         // クライアント上ではこの SmoothDamp でサーバー位置を追いかける

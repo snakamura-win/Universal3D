@@ -4,6 +4,14 @@ using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.AI;
 
+public enum MinionState
+{
+    Idle = 0,
+    Moving,
+    Attacking,
+    Dead,
+};
+
 public struct MinionWaveInitialData : INetworkSerializable
 {
     public int TeamId;
@@ -79,6 +87,9 @@ public class NetworkMinionWave : NetworkBehaviour
     private int _wavePathCornerIndex;
     private int _lanePathIndex;
 
+    private float _attackTimer = 0f;
+    private float _attackInterval = 1f;
+
     // Serverで生成時に初期化.
     public void SetUpServer(int teamId, int laneId)
     {
@@ -131,7 +142,7 @@ public class NetworkMinionWave : NetworkBehaviour
 
             Debug.Log($"NetworkMinionWave SetUpServer spawnPos[{i}]:{spawnPos}");
 
-            waveData.SetUnit(i, new MinionUnitData { Position = spawnPos, Hp = 100, IsDead = false});
+            waveData.SetUnit(i, new MinionUnitData { Position = spawnPos, Hp = 100, State = MinionState.Idle, IsDead = false});
         }
 
          _netWaveData.Value = waveData;
@@ -205,10 +216,41 @@ public class NetworkMinionWave : NetworkBehaviour
             RefreshFormation();
         }
 
-        // リーダーの移動目標地点を算出
+        // 索敵と攻撃ロジック
+        bool isAttacking = false;
+        MinionBehaviour targetEnemy = null;
+
+        if (_leaderMinion != null && !currentData.GetUnitCopy(_leaderMinion.Index).IsDead)
+        {
+            // リーダーによる索敵
+            targetEnemy = FindNearestEnemy(_leaderMinion.transform.position, AttackRange);
+            
+            if (targetEnemy != null)
+            {
+                Debug.Log($"FindEnemy hit enemy:{targetEnemy}");
+                isAttacking = true;
+                
+                // 攻撃タイマー更新
+                _attackTimer += Time.deltaTime;
+                if (_attackTimer >= _attackInterval)
+                {
+                    _attackTimer = 0f;
+                    int damage = UnityEngine.Random.Range(10, 51);
+                    targetEnemy.SetDamage(damage);
+                    Debug.Log($"SetDamage enemy:{targetEnemy} Hp:{targetEnemy.GetUnitCopy().Hp}");
+                }
+            }
+            else
+            {
+                // 敵がいない場合はタイマーリセット
+                _attackTimer = 0f;
+            }
+        }
+
+        // リーダーの移動目標地点を算出 (攻撃中は移動しない)
         Vector3 leaderTargetPos = Vector3.zero;
         bool leaderIsMoving = false;
-        if (_leaderMinion != null && !currentData.GetUnitCopy(_leaderMinion.Index).IsDead)
+        if (!isAttacking && _leaderMinion != null && !currentData.GetUnitCopy(_leaderMinion.Index).IsDead)
         {
             UpdateWavePathLogic(_leaderMinion.transform.position, out leaderTargetPos, out leaderIsMoving);
             _leaderMinion.SetLeaderMoveTarget(leaderTargetPos, !leaderIsMoving);
@@ -224,8 +266,21 @@ public class NetworkMinionWave : NetworkBehaviour
 
             if (unitData.IsDead) continue;
 
-            // 1. 個別のAIロジックを実行
-            behaviour.OnUpdateAI(ref unitData); 
+            // 状態の更新
+            if (isAttacking)
+            {
+                unitData.State = MinionState.Attacking; // Attacking
+            }
+            else
+            {
+                // 移動ロジック内で 1(Moving) or 0(Idle) に更新される
+            }
+
+            // 1. 個別のAIロジックを実行 (攻撃中は移動ロジックをスキップ)
+            if (!isAttacking)
+            {
+                behaviour.OnUpdateAI(ref unitData); 
+            }
 
             // 2. 個別の到着判定を確認 (Behaviour側にプロパティを追加)
             if (!behaviour.HasReachedDestination) 
@@ -246,6 +301,69 @@ public class NetworkMinionWave : NetworkBehaviour
             // Netcodeのルールに基づき、サーバー側でDespawnを実行
             GetComponent<NetworkObject>().Despawn();
         }
+    }
+
+    // 索敵ロジック
+    private MinionBehaviour FindNearestEnemy(Vector3 center, float range)
+    {
+        var enemyWaves = GameController.Instance.MinionWaveController.GetEnemyTeamMinionWaves(TeamId);
+        if (enemyWaves == null) return null;
+
+        MinionBehaviour nearest = null;
+        float minSqrDist = range * range;
+
+        foreach (var wave in enemyWaves)
+        {
+            if (wave == null || !wave.IsSpawned) continue;
+
+            // 各Waveの生存ミニオンをチェック
+            for (int i = 0; i < MaxMinions; i++)
+            {
+                var unitData = wave.WaveData.GetUnitCopy(i);
+                if (unitData.IsDead) continue;
+
+                // 距離チェック
+                float sqrDist = Vector3.SqrMagnitude(unitData.Position - center);
+                if (sqrDist < minSqrDist)
+                {
+                    minSqrDist = sqrDist;
+                    nearest = wave.GetMinionBehaviour(i);
+                }
+            }
+        }
+
+        return nearest;
+    }
+
+    // 外部からダメージを適用するためのメソッド
+    public void ApplyDamage(int index, int damage)
+    {
+        if (!IsServer) return;
+
+        // 最新のデータを取得して更新する
+        var data = _netWaveData.Value;
+        var unit = data.GetUnitCopy(index);
+        
+        if (unit.IsDead) return;
+
+        unit.Hp -= damage;
+        if (unit.Hp <= 0)
+        {
+            unit.Hp = 0;
+            unit.IsDead = true;
+        }
+
+        data.SetUnit(index, unit);
+        _netWaveData.Value = data;
+    }
+
+    public MinionBehaviour GetMinionBehaviour(int index)
+    {
+        if (index >= 0 && index < _minionBehaviours.Count)
+        {
+            return _minionBehaviours[index];
+        }
+        return null;
     }
 
     // Wave全体の経路進行ロジック
@@ -319,7 +437,6 @@ public class NetworkMinionWave : NetworkBehaviour
 
         // コーナーインデックスのリセット
         // corners[0]は現在地(startPos)に近い場所になるため、移動先は1から
-        _waveNavMeshPath = _waveNavMeshPath; // (念のため代入、不要だが明示)
         _wavePathCornerIndex = 1;
         
         // パスが短すぎる（すでにゴール上など）場合のガード
