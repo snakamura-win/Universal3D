@@ -70,6 +70,7 @@ public class NetworkMinionWave : NetworkBehaviour
     private int _laneId;
     public int LaneId => _laneId;
 
+    private MinionBehaviour _leaderMinion;
 
     // Serverで生成時に初期化.
     public void SetUpServer(int teamId, int laneId)
@@ -91,6 +92,9 @@ public class NetworkMinionWave : NetworkBehaviour
             _minionBehaviours[i].InitializeAI(_lanePath, _moveSpeed);
         }
         
+        // 陣形とリーダーの初期化
+        RefreshFormation();
+
         // Hostのクライアンとの初期化はここで.
         InitializeClient();
     }
@@ -187,6 +191,13 @@ public class NetworkMinionWave : NetworkBehaviour
     private void UpdateServerTick()
     {
         var currentData = _netWaveData.Value;
+        
+        // リーダーが不在、または死亡している場合は再選出
+        if (_leaderMinion == null || currentData.GetUnitCopy(_leaderMinion.Index).IsDead)
+        {
+            RefreshFormation();
+        }
+
         bool changed = false;
         bool allFinished = true; // 全員到着フラグ
 
@@ -218,6 +229,37 @@ public class NetworkMinionWave : NetworkBehaviour
         {
             // Netcodeのルールに基づき、サーバー側でDespawnを実行
             GetComponent<NetworkObject>().Despawn();
+        }
+    }
+
+    // 陣形と役割の再構築
+    private void RefreshFormation()
+    {
+        _leaderMinion = null;
+        
+        // 生存しているミニオンを抽出
+        var aliveMinions = new List<MinionBehaviour>();
+        for(int i = 0; i < _minionBehaviours.Count; i++)
+        {
+            if (!_netWaveData.Value.GetUnitCopy(i).IsDead)
+            {
+                aliveMinions.Add(_minionBehaviours[i]);
+            }
+        }
+
+        if (aliveMinions.Count == 0) return;
+
+        // 先頭をリーダーに設定
+        _leaderMinion = aliveMinions[0];
+        _leaderMinion.SetRole(true, null, Vector3.zero);
+
+        // 残りをフォロワーに設定
+        for(int i = 1; i < aliveMinions.Count; i++)
+        {
+            float spacing = 2.0f;
+            // 単純に後ろへ並べるオフセット (必要に応じてV字などに変更可)
+            Vector3 offset = new Vector3(0, 0, -spacing * i);
+            aliveMinions[i].SetRole(false, _leaderMinion, offset);
         }
     }
 }
