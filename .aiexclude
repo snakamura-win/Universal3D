@@ -1,0 +1,52 @@
+# --- Unity 生成ファイル / キャッシュ (AIには不要) ---
+Library/
+Temp/
+Obj/
+Build/
+Builds/
+Logs/
+MemoryCaptures/
+UserSettings/
+
+# --- パッケージ・外部ライブラリ (自分のコードに集中させる) ---
+/Packages/
+/ProjectSettings/
+# 大規模なプラグインがある場合は個別に除外
+Assets/Plugins/
+
+# --- バイナリ・大型アセット (AIが理解できないもの) ---
+*.unity
+*.prefab
+*.fbx
+*.obj
+*.png
+*.jpg
+*.jpeg
+*.tga
+*.psd
+*.anim
+*.controller
+*.asset
+*.mat
+*.wav
+*.mp3
+*.mp4
+
+# --- 特定のドキュメント・メモ（AIのノイズ防止） ---
+Docs/memo/
+# 古い指示書が含まれる可能性がある場合は以下も検討
+# *.ini
+
+# --- 機密情報・環境設定 ---
+*.env
+*.json
+# Firebaseや独自のAPIキーファイルがある場合
+*Secrets*
+/Assets/Config/LocalSettings.json
+
+# --- ツール・IDE生成ファイル ---
+.vs/
+.idea/
+*.csproj
+*.sln
+*.unitypackage
