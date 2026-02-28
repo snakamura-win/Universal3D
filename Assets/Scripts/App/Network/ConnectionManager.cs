@@ -244,7 +244,7 @@ public class ConnectionManager : NetworkBehaviour, IManager
         while (nm.IsListening || nm.ShutdownInProgress)
         {
             // TimeOutをすぎても状態変わらない場合は処理を戻す.
-            if (time > NetworkConfig.ShutdonwTimeout)
+            if (time > NetworkConfig.ShutdownTimeout)
             {
                 break; 
             }
