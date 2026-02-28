@@ -1,6 +1,16 @@
 using Cysharp.Threading.Tasks;
+using System;
+using System.Collections.Generic;
 using System.Threading;
+using Unity.Netcode;
+using Unity.Netcode.Transports.UTP;
+using Unity.Networking.Transport.Relay;
+using Unity.Services.Authentication;
+using Unity.Services.Lobbies;
+using Unity.Services.Lobbies.Models;
+using Unity.Services.Relay;
 using UnityEngine;
+using UnityLobby = Unity.Services.Lobbies.Models.Lobby;
 
 /// <summary>
 /// 接続手法を抽象化するインターフェース
@@ -55,19 +65,177 @@ public class LocalConnectionStrategy : IConnectionStrategy
 }
 
 /// <summary>
-/// (例) 将来的なLobby/Relay用の戦略の雛形
+/// UGSのLobbyとRelayを使用した接続戦略
 /// </summary>
 public class LobbyConnectionStrategy : IConnectionStrategy
 {
+    private const string JoinCodeKey = "j";
+
     public async UniTask<bool> ConnectAsync(ConnectionManager manager, CancellationToken ct)
     {
-        // 1. Lobbyの検索 or 作成
-        // 2. Relayの割り当て取得
-        // 3. Transportの設定 (manager.NetworkConfig.NetworkTransport.SetRelayServerData...)
-        // 4. manager.TryStartClientAsync(ct) または manager.TryStartHostAsync(ct) を呼ぶ
+        // 1. 既存の接続をクリーンアップ
+        await manager.ShutdownAndWait(ct);
+
+        try
+        {
+            // 2. ロビーを検索 (QuickJoin)
+            var lobby = await QuickJoinLobby(ct);
+
+            if (lobby != null)
+            {
+                // 3a. クライアントとして接続
+                return await JoinAsClient(manager, lobby, ct);
+            }
+            else
+            {
+                // 3b. ホストとして作成
+                return await CreateAsHost(manager, ct);
+            }
+        }
+        catch (Exception e)
+        {
+            Debug.LogError($"[LobbyStrategy] Error: {e}");
+            // エラー時は安全のためシャットダウン
+            await manager.ShutdownAndWait(ct);
+            return false;
+        }
+    }
+
+    private async UniTask<UnityLobby> QuickJoinLobby(CancellationToken ct)
+    {
+        try
+        {
+            // クイックジョインオプション
+            var options = new QuickJoinLobbyOptions();
+            
+            // 検索実行
+            var lobby = await LobbyService.Instance.QuickJoinLobbyAsync(options).AsUniTask().AttachExternalCancellation(ct);
+            return lobby;
+        }
+        catch (LobbyServiceException)
+        {
+            // ロビーが見つからない場合はここに来る（正常系）
+            return null;
+        }
+    }
+
+    private async UniTask<bool> JoinAsClient(ConnectionManager manager, UnityLobby lobby, CancellationToken ct)
+    {
+        Debug.Log($"[LobbyStrategy] Joining Lobby: {lobby.Id}");
+
+        // JoinCodeの取得
+        string joinCode = null;
+        if (lobby.Data != null && lobby.Data.TryGetValue(JoinCodeKey, out var dataObject))
+        {
+            joinCode = dataObject.Value;
+        }
+
+        if (string.IsNullOrEmpty(joinCode))
+        {
+            Debug.LogError("[LobbyStrategy] Join Code not found in lobby data.");
+            return false;
+        }
+
+        // Relayへの参加
+        var joinAllocation = await RelayService.Instance.JoinAllocationAsync(joinCode).AsUniTask().AttachExternalCancellation(ct);
         
-        Debug.LogWarning("LobbyConnectionStrategy is not implemented yet.");
-        await UniTask.CompletedTask;
-        return false;
+        // Transport設定
+        var transport = NetworkManager.Singleton.GetComponent<UnityTransport>();
+        transport.SetRelayServerData(
+            joinAllocation.RelayServer.IpV4,
+            (ushort)joinAllocation.RelayServer.Port,
+            joinAllocation.AllocationIdBytes,
+            joinAllocation.Key,
+            joinAllocation.ConnectionData,
+            joinAllocation.HostConnectionData
+        );
+
+        // クライアント開始
+        return await manager.TryStartClientAsync(ct);
+    }
+
+    private async UniTask<bool> CreateAsHost(ConnectionManager manager, CancellationToken ct)
+    {
+        Debug.Log("[LobbyStrategy] Creating new Lobby and Relay...");
+
+        // Relayの割り当て作成
+        int maxPlayers = NetworkConfig.MatchingHostPlayerMax;
+        var allocation = await RelayService.Instance.CreateAllocationAsync(maxPlayers).AsUniTask().AttachExternalCancellation(ct);
+        
+        // JoinCode取得
+        var joinCode = await RelayService.Instance.GetJoinCodeAsync(allocation.AllocationId).AsUniTask().AttachExternalCancellation(ct);
+
+        // Transport設定
+        var transport = NetworkManager.Singleton.GetComponent<UnityTransport>();
+        transport.SetRelayServerData(
+            allocation.RelayServer.IpV4,
+            (ushort)allocation.RelayServer.Port,
+            allocation.AllocationIdBytes,
+            allocation.Key,
+            allocation.ConnectionData
+        );
+
+        // ホスト開始
+        var success = await manager.TryStartHostAsync(ct);
+        if (!success) return false;
+
+        // Lobby作成
+        var lobbyOptions = new CreateLobbyOptions
+        {
+            Data = new Dictionary<string, DataObject>
+            {
+                { JoinCodeKey, new DataObject(DataObject.VisibilityOptions.Member, joinCode) }
+            },
+            IsPrivate = false,
+        };
+
+        var lobbyName = $"Match_{Guid.NewGuid().ToString().Substring(0, 5)}";
+        var lobby = await LobbyService.Instance.CreateLobbyAsync(lobbyName, maxPlayers, lobbyOptions).AsUniTask().AttachExternalCancellation(ct);
+
+        Debug.Log($"[LobbyStrategy] Lobby Created: {lobby.Id} JoinCode: {joinCode}");
+
+        // Heartbeatと削除処理の開始（バックグラウンド実行）
+        HandleLobbyHeartbeat(manager, lobby.Id).Forget();
+
+        return true;
+    }
+
+    // ホスト用: Heartbeat送信と、切断時のLobby削除
+    private async UniTaskVoid HandleLobbyHeartbeat(ConnectionManager manager, string lobbyId)
+    {
+        var ct = manager.GetCancellationTokenOnDestroy();
+        
+        try
+        {
+            // 接続中かつキャンセルされていない間ループ
+            while (NetworkManager.Singleton.IsListening && !ct.IsCancellationRequested)
+            {
+                // 15秒待機 (Heartbeat間隔)
+                await UniTask.Delay(TimeSpan.FromSeconds(15), ignoreTimeScale: true, cancellationToken: ct);
+                
+                if (NetworkManager.Singleton.IsListening)
+                {
+                    await LobbyService.Instance.SendHeartbeatPingAsync(lobbyId);
+                }
+            }
+        }
+        catch (OperationCanceledException) { /* 正常なキャンセル */ }
+        catch (Exception e)
+        {
+            Debug.LogWarning($"[LobbyStrategy] Heartbeat loop warning: {e.Message}");
+        }
+        finally
+        {
+            // ホスト終了時、Lobbyを削除
+            if (AuthenticationService.Instance.IsSignedIn)
+            {
+                try 
+                {
+                    Debug.Log($"[LobbyStrategy] Deleting Lobby: {lobbyId}");
+                    await LobbyService.Instance.DeleteLobbyAsync(lobbyId);
+                }
+                catch (Exception e) { Debug.LogError($"Failed to delete lobby: {e.Message}"); }
+            }
+        }
     }
 }

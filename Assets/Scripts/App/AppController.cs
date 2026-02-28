@@ -2,6 +2,7 @@ using UnityEngine;
 using System.Collections.Generic;
 using Cysharp.Threading.Tasks; // 1. UniTaskのネームスペースを追加
 using Unity.Services.Core;
+using Unity.Services.Authentication;
 
 public class AppController : MonoBehaviour
 {
@@ -62,8 +63,21 @@ public class AppController : MonoBehaviour
         try
         {
             Debug.Log("Initializing Unity Services...");
+            var options = new InitializationOptions();
+    
+            // MPPMの各ウィンドウに固有のプロファイル名を割り当てる
+            // これをしないと、全員同じユーザーとみなされてエラーになります
+#if UNITY_EDITOR
+            // コマンドライン引数からプロファイル名を決定する
+            string profile = GetEditorProfileName();
+            if (!string.IsNullOrEmpty(profile))
+            {
+                options.SetProfile(profile);
+            }
+#endif
+
             // Unity Servicesの初期化 (UniTaskはTaskからの暗黙変換に対応しています)
-            await UnityServices.InitializeAsync().AsUniTask().AttachExternalCancellation(ct);
+            await UnityServices.InitializeAsync(options).AsUniTask().AttachExternalCancellation(ct);
 
             // 4. 各マネージャーを順番に初期化
             foreach (var manager in _managers)
@@ -103,4 +117,29 @@ public class AppController : MonoBehaviour
             }
         }
     }
+
+#if UNITY_EDITOR
+    /// <summary>
+    /// エディタ実行時にインスタンスごとのユニークなプロファイル名を取得する
+    /// </summary>
+    private string GetEditorProfileName()
+    {
+        var args = System.Environment.GetCommandLineArgs();
+        for (int i = 0; i < args.Length; i++)
+        {
+            // Multiplayer Play Mode (MPPM) は -tag <TagName> を付与する
+            if (args[i] == "-tag" && i + 1 < args.Length)
+            {
+                return args[i + 1];
+            }
+            // ParrelSync は -customArgument <Arg> を付与する
+            if (args[i] == "-customArgument" && i + 1 < args.Length)
+            {
+                return args[i + 1];
+            }
+        }
+        // メインのエディタウィンドウ用
+        return "Primary";
+    }
+#endif
 }

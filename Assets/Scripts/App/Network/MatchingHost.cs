@@ -45,7 +45,7 @@ public class MatchingHost : MonoBehaviour
 
             // 部屋にはいる.
             // 部屋がない場合はHostとして参加.あればクライアントとして参加.
-            var join = await ConnectionManager.Instance.StartQuickMatch(token);
+            var join = await ConnectionManager.Instance.StartQuickMatch(token, new LobbyConnectionStrategy());
             if (!join)
             {
                 HandleMatchError();
