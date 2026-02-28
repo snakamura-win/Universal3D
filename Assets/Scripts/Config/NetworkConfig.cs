@@ -22,7 +22,7 @@ public class NetworkConfig : ScriptableObject
     }
 
     // 初期値を定数として定義（リセット機能で使用）
-    private const float DefaultConnectionTimeout = 7.0f;
+    private const float DefaultConnectionTimeout = 2.0f;
     private const float DefaultConnectionHostTimeout = 2.0f;
     private const int DefaultMatchingHostPlayerMax = 2;
     private const float DefaultShutdownTimeout = 2.0f;

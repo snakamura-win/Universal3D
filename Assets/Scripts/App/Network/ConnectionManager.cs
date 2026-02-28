@@ -144,36 +144,48 @@ public class ConnectionManager : NetworkBehaviour, IManager
     public async UniTask<bool> StartQuickMatch(System.Threading.CancellationToken externalCt)
     {
         Debug.Log("ConnectionManager: Starting Quick Match...");
-        
-        var ct = this.GetCancellationTokenOnDestroy();
 
-        await WaitShutdown(ct);
+        // 自身のGameObject破棄と外部からのキャンセルをまとめる
+        using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(externalCt, this.GetCancellationTokenOnDestroy());
+        var ct = linkedCts.Token;
 
+        // 既存の接続がもしあればシャットダウンし、完了を待つ
+        await ShutdownAndWait(ct);
+
+        // まずクライアントとしての接続を試みる
+        Debug.Log("クライアントとしての接続を試みます...");
         var tryClient = await TryStartClientAsync(ct);
-        // Clientとして入れる接続があればはいる.
         if (tryClient)
         {
-            // Clientとして接続.
-            Debug.Log("Clientとして立ち上げます");
+            Debug.Log("Clientとして接続に成功しました。");
+            return true;
         }
-        else{
+
+        // クライアント接続に失敗した場合、ホストとして起動する
+        // TryStartClientAsync内でShutdownが呼ばれている可能性があるので、完了を待つ
+        Debug.Log("クライアント接続に失敗。ホストとして起動します。");
+        await ShutdownAndWait(ct);
+
+        var tryHost = await TryStartHostAsync(ct);
+        if (tryHost)
+        {
+            Debug.Log("Hostとして起動に成功しました。");
+            return true;
+        }
+
+        Debug.LogError("ConnectionManager: ホストの起動にも失敗しました。");
+        // 念のため再度シャットダウン
+        await ShutdownAndWait(ct);
+        return false;
+    }
+
+    private async UniTask ShutdownAndWait(CancellationToken ct)
+    {
+        if (NetworkManager.Singleton.IsListening || NetworkManager.Singleton.ShutdownInProgress)
+        {
+            Shutdown(); // 既存のShutdownメソッドを呼ぶ
             await WaitShutdown(ct);
-
-            var tryHost = await TryStartHostAsync(ct);
-            // 接続できる部屋がないのでホストとして起動.
-            if (tryHost)
-            {
-                // HostとしてRoom立ち上げて接続.
-                Debug.Log("Hostとして立ち上げます");
-            }
-            else
-            {
-                Debug.LogError("ConnectionManager: Failed to start host.");
-                return false;
-            }
         }
-
-        return true;
     }
 
     private async UniTask<bool> TryStartClientAsync(CancellationToken ct)
@@ -188,7 +200,7 @@ public class ConnectionManager : NetworkBehaviour, IManager
             if (!nm.StartClient())
             {
                 Debug.LogError("StartClient: Failed to initiate StartClient");
-                Shutdown();
+                // StartClient()がfalseを返した場合、Shutdownは不要
                 return false;
             }
 
@@ -232,34 +244,33 @@ public class ConnectionManager : NetworkBehaviour, IManager
     private async UniTask<bool> WaitShutdown(CancellationToken ct)
     {
         var nm = NetworkManager.Singleton;
-        
-        if (!(nm.IsListening || nm.ShutdownInProgress))
+
+        // すでにShutdown済み、または開始されていなければ待つ必要はない
+        if (!nm.IsListening && !nm.ShutdownInProgress)
         {
-            // すでにShutdown済み.
             return true;
         }
 
-        var time = 0f;
-        // 接続解除まち.
-        while (nm.IsListening || nm.ShutdownInProgress)
-        {
-            // TimeOutをすぎても状態変わらない場合は処理を戻す.
-            if (time > NetworkConfig.ShutdownTimeout)
-            {
-                break; 
-            }
+        // タイムアウト付きでShutdownの完了を待つ
+        using var timeoutCts = new CancellationTokenSource(TimeSpan.FromSeconds(NetworkConfig.ShutdownTimeout));
+        using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(ct, timeoutCts.Token);
 
-            time += Time.unscaledDeltaTime;
-            await UniTask.Yield(PlayerLoopTiming.Update, ct);
+        try
+        {
+            await UniTask.WaitUntil(() => !nm.IsListening && !nm.ShutdownInProgress, cancellationToken: linkedCts.Token);
+            
+            // 念のため1フレーム待機して、NGO内部の状態が完全に更新されるのを待つ
+            await UniTask.Yield(cancellationToken: ct);
         }
-
-        // 解除後も一定時間だけ待つ.
-        await UniTask.Delay(500, ignoreTimeScale: true, cancellationToken: ct);
-
-        if (nm.IsListening || nm.ShutdownInProgress)
+        catch (OperationCanceledException) when (timeoutCts.IsCancellationRequested)
         {
-            Debug.LogError("Shutdownタイムアウトエラー");
+            Debug.LogError("Shutdownがタイムアウトしました。");
             return false;
+        }
+        catch (OperationCanceledException)
+        {
+            Debug.Log("Shutdown待機がキャンセルされました。");
+            return false; // キャンセルされた場合も失敗として扱う
         }
 
         return true;
@@ -286,7 +297,7 @@ public class ConnectionManager : NetworkBehaviour, IManager
                 {
                     return true;
                 }
-                time += Time.realtimeSinceStartup;
+                time += Time.unscaledDeltaTime;
                 await UniTask.Yield(ct);
             }
 

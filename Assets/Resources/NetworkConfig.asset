@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 8a6e09fbd0b1ffd41bda09198ae25f39, type: 3}
   m_Name: NetworkConfig
   m_EditorClassIdentifier: Assembly-CSharp::NetworkConfig
-  _connectionTimeout: 7
+  _connectionTimeout: 2
   _connectionHostTimeout: 2
   _matchingHostPlayerMax: 1
   _shutdownTimeout: 2
