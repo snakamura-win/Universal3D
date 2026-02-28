@@ -1,6 +1,7 @@
 using Cysharp.Threading.Tasks;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using Unity.Netcode;
 using Unity.Netcode.Transports.UTP;
@@ -81,6 +82,12 @@ public class LobbyConnectionStrategy : IConnectionStrategy
             // 2. ロビーを検索 (QuickJoin)
             var lobby = await QuickJoinLobby(ct);
 
+            // QuickJoinで見つからない場合、Queryで明示的に検索して参加を試みる
+            if (lobby == null)
+            {
+                lobby = await FindLobbyViaQueryAndJoin(ct);
+            }
+
             if (lobby != null)
             {
                 // 3a. クライアントとして接続
@@ -112,11 +119,44 @@ public class LobbyConnectionStrategy : IConnectionStrategy
             var lobby = await LobbyService.Instance.QuickJoinLobbyAsync(options).AsUniTask().AttachExternalCancellation(ct);
             return lobby;
         }
-        catch (LobbyServiceException)
+        catch (LobbyServiceException e)
         {
             // ロビーが見つからない場合はここに来る（正常系）
+            Debug.LogWarning($"[LobbyStrategy] QuickJoin failed: {e.Reason}");
             return null;
         }
+    }
+
+    private async UniTask<UnityLobby> FindLobbyViaQueryAndJoin(CancellationToken ct)
+    {
+        try
+        {
+            // 検索条件: 空き枠があり、ロックされていないロビー
+            var queryOptions = new QueryLobbiesOptions
+            {
+                Count = 1,
+                Filters = new List<QueryFilter>
+                {
+                    new QueryFilter(QueryFilter.FieldOptions.AvailableSlots, "0", QueryFilter.OpOptions.GT),
+                    new QueryFilter(QueryFilter.FieldOptions.IsLocked, "0", QueryFilter.OpOptions.EQ)
+                }
+            };
+
+            var response = await LobbyService.Instance.QueryLobbiesAsync(queryOptions).AsUniTask().AttachExternalCancellation(ct);
+            var foundLobby = response.Results.FirstOrDefault();
+
+            if (foundLobby != null)
+            {
+                Debug.Log($"[LobbyStrategy] Lobby found via Query: {foundLobby.Id}. Joining...");
+                // 見つけたロビーにID指定で参加
+                return await LobbyService.Instance.JoinLobbyByIdAsync(foundLobby.Id).AsUniTask().AttachExternalCancellation(ct);
+            }
+        }
+        catch (Exception e)
+        {
+            Debug.LogWarning($"[LobbyStrategy] Query/Join failed: {e.Message}");
+        }
+        return null;
     }
 
     private async UniTask<bool> JoinAsClient(ConnectionManager manager, UnityLobby lobby, CancellationToken ct)
