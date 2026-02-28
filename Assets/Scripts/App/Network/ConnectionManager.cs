@@ -141,45 +141,22 @@ public class ConnectionManager : NetworkBehaviour, IManager
     /// クイックマッチ開始（将来的なLobby/Relay対応用）
     /// Host/Clientで接続.
     /// </summary>
-    public async UniTask<bool> StartQuickMatch(System.Threading.CancellationToken externalCt)
+    public async UniTask<bool> StartQuickMatch(System.Threading.CancellationToken externalCt, IConnectionStrategy strategy = null)
     {
         Debug.Log("ConnectionManager: Starting Quick Match...");
 
         // 自身のGameObject破棄と外部からのキャンセルをまとめる
         using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(externalCt, this.GetCancellationTokenOnDestroy());
         var ct = linkedCts.Token;
+        
+        // 戦略が指定されていない場合はデフォルト（Local）を使用
+        strategy ??= new LocalConnectionStrategy();
 
-        // 既存の接続がもしあればシャットダウンし、完了を待つ
-        await ShutdownAndWait(ct);
-
-        // まずクライアントとしての接続を試みる
-        Debug.Log("クライアントとしての接続を試みます...");
-        var tryClient = await TryStartClientAsync(ct);
-        if (tryClient)
-        {
-            Debug.Log("Clientとして接続に成功しました。");
-            return true;
-        }
-
-        // クライアント接続に失敗した場合、ホストとして起動する
-        // TryStartClientAsync内でShutdownが呼ばれている可能性があるので、完了を待つ
-        Debug.Log("クライアント接続に失敗。ホストとして起動します。");
-        await ShutdownAndWait(ct);
-
-        var tryHost = await TryStartHostAsync(ct);
-        if (tryHost)
-        {
-            Debug.Log("Hostとして起動に成功しました。");
-            return true;
-        }
-
-        Debug.LogError("ConnectionManager: ホストの起動にも失敗しました。");
-        // 念のため再度シャットダウン
-        await ShutdownAndWait(ct);
-        return false;
+        return await strategy.ConnectAsync(this, ct);
     }
 
-    private async UniTask ShutdownAndWait(CancellationToken ct)
+    // Strategyから呼べるように public に変更
+    public async UniTask ShutdownAndWait(CancellationToken ct)
     {
         if (NetworkManager.Singleton.IsListening || NetworkManager.Singleton.ShutdownInProgress)
         {
@@ -188,7 +165,8 @@ public class ConnectionManager : NetworkBehaviour, IManager
         }
     }
 
-    private async UniTask<bool> TryStartClientAsync(CancellationToken ct)
+    // Strategyから呼べるように public に変更
+    public async UniTask<bool> TryStartClientAsync(CancellationToken ct)
     {
         Debug.Log("StartClient: Attempting to connect...");
 
@@ -276,7 +254,8 @@ public class ConnectionManager : NetworkBehaviour, IManager
         return true;
     }
 
-    private async UniTask<bool> TryStartHostAsync(CancellationToken ct)
+    // Strategyから呼べるように public に変更
+    public async UniTask<bool> TryStartHostAsync(CancellationToken ct)
     {
         var nm = NetworkManager.Singleton;
         try
