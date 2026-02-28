@@ -37,11 +37,20 @@ public class MinionBehaviour : MonoBehaviour
     private MinionBehaviour _leaderMinion;
     private Vector3 _formationOffset;
     public Vector3 TargetPosition => _targetPos;
+    
+    // 攻撃用
+    private NavMeshPath _attackPath;
+    private int _attackPathCornerIndex;
+    private MinionBehaviour _currentAttackTarget;
+    private Vector3 _attackDestination;
+    private float _attackTimer;
+    private const float AttackInterval = 1.0f;
 
     public void SetUp(NetworkMinionWave parent, int index)
     {
         _parent = parent;
         _index = index;
+        _attackPath = new NavMeshPath();
         _smoothVelocity = Vector3.zero;
 
         // 生成時に初期位置をセット.
@@ -88,44 +97,93 @@ public class MinionBehaviour : MonoBehaviour
     }
 
     // サーバー: 毎フレームの個別判断ロジック
-    public void OnUpdateAI(ref MinionUnitData data)
+    public void OnUpdateAI(ref MinionUnitData data, MinionBehaviour waveTarget)
     {
         if (data.IsDead) return;
-        
-        // 攻撃中(State=2)の場合は移動ロジックを行わない
-        if (data.State == MinionState.Attacking) return;
 
-        if (HasReachedDestination) return;
+        // --- 1. 戦闘状態の判断と実行 ---
+        if (waveTarget != null)
+        {
+            float distSqr = (transform.position - waveTarget.transform.position).sqrMagnitude;
+
+            // 攻撃範囲内にいるか？
+            if (distSqr <= NetworkMinionWave.AttackRange * NetworkMinionWave.AttackRange)
+            {
+                // 【攻撃状態】
+                data.State = MinionState.Attacking;
+                transform.LookAt(waveTarget.transform); // 敵の方向を向く
+
+                _attackTimer += Time.deltaTime;
+                if (_attackTimer >= AttackInterval)
+                {
+                    _attackTimer = 0f;
+                    int damage = Random.Range(10, 51);
+                    waveTarget.SetDamage(damage);
+                }
+            }
+            else
+            {
+                // 【攻撃位置へ移動状態】
+                data.State = MinionState.MovingAttackPosition;
+                _attackTimer = 0f; // 移動中は攻撃タイマーリセット
+
+                // ターゲットが変わったか、パスがない場合は再計算
+                if (_currentAttackTarget != waveTarget || _attackPath.status != NavMeshPathStatus.PathComplete || _attackPath.corners.Length == 0)
+                {
+                    CalculateAttackPath(waveTarget);
+                }
+
+                // 計算した攻撃用パスに沿って移動
+                if (_attackPath.corners.Length > _attackPathCornerIndex)
+                {
+                    Vector3 targetCorner = _attackPath.corners[_attackPathCornerIndex];
+                    transform.position = Vector3.MoveTowards(transform.position, targetCorner, _speed * Time.deltaTime);
+                    data.Position = transform.position;
+
+                    if (Vector3.Distance(transform.position, targetCorner) < 0.2f)
+                    {
+                        _attackPathCornerIndex++;
+                    }
+                }
+            }
+            return; // 戦闘ロジックを実行したのでここで終了
+        }
+
+        // --- 2. 非戦闘状態（通常のレーン移動） ---
+        _attackTimer = 0f;
+        if (data.State == MinionState.Attacking || data.State == MinionState.MovingAttackPosition)
+        {
+            // 戦闘状態から復帰
+            _currentAttackTarget = null;
+            if(_attackPath != null) _attackPath.ClearCorners();
+            data.State = MinionState.Idle;
+        }
+
+        if (HasReachedDestination)
+        {
+            data.State = MinionState.Idle;
+            return;
+        }
 
         if (_isLeader)
         {
-            // リーダー: Waveから指定された直近のターゲットへ移動
-            // 経路計算ロジックはWave側に移譲済み
             transform.position = Vector3.MoveTowards(transform.position, _targetPos, _speed * Time.deltaTime);
-            
             data.Position = transform.position;
-            data.State = MinionState.Moving; // Moving
-            
-            // 到着判定はWave側で行い、SetLeaderMoveTarget経由でHasReachedDestinationが更新される
+            data.State = MinionState.Moving;
         }
         else
         {
-            // フォロワー: リーダーを追従 (NavMesh不使用)
             if (_leaderMinion != null)
             {
-                // リーダーの進行方向（ターゲットへの向き）を基準にオフセット位置を計算
                 Vector3 leaderDir = (_leaderMinion.TargetPosition - _leaderMinion.transform.position).normalized;
                 if (leaderDir == Vector3.zero) leaderDir = transform.forward;
 
                 Quaternion leaderRot = Quaternion.LookRotation(leaderDir);
                 Vector3 targetPos = _leaderMinion.transform.position + (leaderRot * _formationOffset);
-
                 transform.position = Vector3.MoveTowards(transform.position, targetPos, _speed * Time.deltaTime);
-                
                 data.Position = transform.position;
                 data.State = MinionState.Moving;
 
-                // リーダーが到着済みで、かつ自分も定位置に近ければ到着とみなす
                 if (_leaderMinion.HasReachedDestination && Vector3.Distance(transform.position, targetPos) < 0.2f)
                 {
                     HasReachedDestination = true;
@@ -133,6 +191,32 @@ public class MinionBehaviour : MonoBehaviour
                 }
             }
         }
+    }
+
+    private void CalculateAttackPath(MinionBehaviour target)
+    {
+        _currentAttackTarget = target;
+
+        // ターゲットの周囲に、お互いが重ならないランダムな位置を計算
+        float randomAngle = Random.Range(0, 2 * Mathf.PI);
+        float randomDist = Random.Range(2.5f, 4.0f);
+        Vector3 offset = new Vector3(Mathf.Cos(randomAngle) * randomDist, 0, Mathf.Sin(randomAngle) * randomDist);
+        Vector3 desiredPos = target.transform.position + offset;
+
+        // NavMesh上で最も近い有効な位置を探す
+        if (NavMesh.SamplePosition(desiredPos, out NavMeshHit hit, 2.0f, NavMesh.AllAreas))
+        {
+            _attackDestination = hit.position;
+        }
+        else
+        {
+            // 見つからなければターゲットの現在地をそのまま使う
+            _attackDestination = target.transform.position;
+        }
+
+        // 現在地から目的地までの経路を計算
+        NavMesh.CalculatePath(transform.position, _attackDestination, NavMesh.AllAreas, _attackPath);
+        _attackPathCornerIndex = 1; // 0番目は現在地なので1から開始
     }
 
     private void Update()

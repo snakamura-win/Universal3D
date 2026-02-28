@@ -8,6 +8,7 @@ public enum MinionState
 {
     Idle = 0,
     Moving,
+    MovingAttackPosition,
     Attacking,
     Dead,
 };
@@ -61,8 +62,9 @@ public struct MinionWaveData : INetworkSerializable
 public class NetworkMinionWave : NetworkBehaviour
 {
     public const int MaxMinions = 3;
-    public const float AttackRange = 10f; //攻撃・索敵範囲.
-    public const float FollowRange = 5f;  // 
+
+    public const float SearchRange = 15f; // 敵を見つける範囲
+    public const float AttackRange = 3f;  // この範囲内に入ったら攻撃を開始する距離
 
     [SerializeField] private GameObject _minionPrefab;
     [SerializeField] private float _moveSpeed = 2.0f;
@@ -86,9 +88,6 @@ public class NetworkMinionWave : NetworkBehaviour
     private NavMeshPath _waveNavMeshPath;
     private int _wavePathCornerIndex;
     private int _lanePathIndex;
-
-    private float _attackTimer = 0f;
-    private float _attackInterval = 1f;
 
     // Serverで生成時に初期化.
     public void SetUpServer(int teamId, int laneId)
@@ -217,74 +216,35 @@ public class NetworkMinionWave : NetworkBehaviour
         }
 
         // 索敵と攻撃ロジック
-        bool isAttacking = false;
         MinionBehaviour targetEnemy = null;
 
         if (_leaderMinion != null && !currentData.GetUnitCopy(_leaderMinion.Index).IsDead)
         {
             // リーダーによる索敵
-            targetEnemy = FindNearestEnemy(_leaderMinion.transform.position, AttackRange);
-            
-            if (targetEnemy != null)
-            {
-                Debug.Log($"FindEnemy hit enemy:{targetEnemy}");
-                isAttacking = true;
-                
-                // 攻撃タイマー更新
-                _attackTimer += Time.deltaTime;
-                if (_attackTimer >= _attackInterval)
-                {
-                    _attackTimer = 0f;
-                    int damage = UnityEngine.Random.Range(10, 51);
-                    targetEnemy.SetDamage(damage);
-                    Debug.Log($"SetDamage enemy:{targetEnemy} Hp:{targetEnemy.GetUnitCopy().Hp}");
-                }
-            }
-            else
-            {
-                // 敵がいない場合はタイマーリセット
-                _attackTimer = 0f;
-            }
+            targetEnemy = FindNearestEnemy(_leaderMinion.transform.position, SearchRange);
         }
 
+        bool isEngaging = targetEnemy != null;
+
         // リーダーの移動目標地点を算出 (攻撃中は移動しない)
-        Vector3 leaderTargetPos = Vector3.zero;
-        bool leaderIsMoving = false;
-        if (!isAttacking && _leaderMinion != null && !currentData.GetUnitCopy(_leaderMinion.Index).IsDead)
+        if (!isEngaging && _leaderMinion != null && !currentData.GetUnitCopy(_leaderMinion.Index).IsDead)
         {
-            UpdateWavePathLogic(_leaderMinion.transform.position, out leaderTargetPos, out leaderIsMoving);
+            UpdateWavePathLogic(_leaderMinion.transform.position, out var leaderTargetPos, out var leaderIsMoving);
             _leaderMinion.SetLeaderMoveTarget(leaderTargetPos, !leaderIsMoving);
         }
 
         bool changed = false;
         bool allFinished = true; // 全員到着フラグ
 
-        for (int i = 0; i < _minionBehaviours.Count; i++)
+        for (int i = 0; i < MaxMinions; i++)
         {
             var behaviour = _minionBehaviours[i];
             var unitData = currentData.GetUnitCopy(i);
 
             if (unitData.IsDead) continue;
 
-            // 状態の更新
-            if (isAttacking)
-            {
-                unitData.State = MinionState.Attacking; // Attacking
-            }
-            else
-            {
-                // 攻撃対象がいなくなった、またはリーダー交代などで攻撃中断の場合はIdleに戻す
-                if (unitData.State == MinionState.Attacking)
-                {
-                    unitData.State = MinionState.Idle;
-                }
-            }
-
-            // 1. 個別のAIロジックを実行 (攻撃中は移動ロジックをスキップ)
-            if (!isAttacking)
-            {
-                behaviour.OnUpdateAI(ref unitData); 
-            }
+            // 個別のAIロジックを実行。引数で索敵結果を渡す
+            behaviour.OnUpdateAI(ref unitData, targetEnemy);
 
             // 2. 個別の到着判定を確認 (Behaviour側にプロパティを追加)
             if (!behaviour.HasReachedDestination) 
