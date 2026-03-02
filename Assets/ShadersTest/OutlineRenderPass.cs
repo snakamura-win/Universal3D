@@ -45,6 +45,7 @@ public class OutlineRenderPass : ScriptableRenderPass
         desc2.overrideMaterial = _material; 
         desc2.overrideMaterialPassIndex = 0;
 
+        // 
         RendererListHandle rlHandle = renderGraph.CreateRendererList(desc2);
 
         // 1. 現在の画面を保存するための一時バッファを作成
@@ -82,15 +83,18 @@ public class OutlineRenderPass : ScriptableRenderPass
         using (var builder = renderGraph.AddRasterRenderPass<PostPassData>("OutlinePostPass", out var postData))
         {
             // 入力：コピーした画面(tempColor) + IDマップ(idMap)
-            builder.UseTexture(tempColor, AccessFlags.Read);
+            //builder.UseTexture(tempColor, AccessFlags.Read);
             builder.UseTexture(intermediate, AccessFlags.Read);
             
-            // 出力：元のフレームバッファ(srcColor)へ直接書き込む！
-            builder.SetRenderAttachment(srcColor, 0, AccessFlags.Write);
+            // 出力：元のフレームバッファ(srcColor)へ直接書き込む！(AlphaBlendしたいのでReadWrite指定)
+            builder.SetRenderAttachment(srcColor, 0, AccessFlags.ReadWrite);
 
-            postData.src = tempColor; // ★読み込み元は temp
-            postData.idMap = intermediate;
-            postData.postMat = _material;
+            builder.AllowPassCulling(false);
+
+            //postData.src = tempColor; // コピーしたフレームバッファ.
+            postData.src = intermediate;
+            postData.idMap = intermediate; // オブジェクトMAP.
+            postData.postMat = _material; // アウトライン用のポストマテリアル.
 
             // TextureDesc からサイズを取得して Vector4 を作成
             var idDesc = renderGraph.GetTextureDesc(intermediate);
@@ -100,37 +104,25 @@ public class OutlineRenderPass : ScriptableRenderPass
 
             builder.SetRenderFunc((PostPassData data, RasterGraphContext context) =>
             {
+                //Debug.Log("Outline Pass Executing!"); // これがコンソールに出るか？
+
                 data.postMat.SetTexture("_ObjectIDMap", data.idMap);
 
                 // ★ 保存しておいたサイズをセット
                 data.postMat.SetVector("_ObjectIDMap_TexelSize", data.texelSize);
                 
                 // temp(コピー) を読み込んで、srcColor(メイン) にアウトラインを乗せて描く
+                //Blitter.BlitTexture(context.cmd, data.src, new Vector4(1, 1, 0, 0), data.postMat, 1);
+                //context.cmd.DrawProcedural(Matrix4x4.identity, data.postMat, 1, MeshTopology.Triangles, 3);
                 Blitter.BlitTexture(context.cmd, data.src, new Vector4(1, 1, 0, 0), data.postMat, 1);
             });
         }
-
-        // --- PASS 2: Invert (Intermediate -> Main) ---
-        // using (var builder = renderGraph.AddRasterRenderPass<PassData>("InvertPass", out var passData))
-        // {
-        //     passData.src = intermediate;
-        //     passData.mat = _material;
-        //     builder.UseTexture(passData.src, AccessFlags.Read); // 中間バッファを読み込む
-        //     builder.SetRenderAttachment(srcColor, 0, AccessFlags.Write); // メインに書き戻す
-
-        //     builder.SetRenderFunc((PassData data, RasterGraphContext context) =>
-        //     {
-        //         // マテリアル（反転シェーダー）を適用して描画
-        //         Blitter.BlitTexture(context.cmd, data.src, new Vector4(1, 1, 0, 0), data.mat, 0);
-        //     });
-        // }
     }
 
     private class PassData
     {
-        // Render Graphが管理するリソースの「ハンドル」を格納する
         public RendererListHandle rendererList; // 描画するオブジェクトのリスト
-        public TextureHandle objectMapTexture;  // 書き込み先のテクスチャ
+        public TextureHandle objectMapTexture;  // 2Pass目に渡すObjectMap.
     }
 
     private class PostPassData

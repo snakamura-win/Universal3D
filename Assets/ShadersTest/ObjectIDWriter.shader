@@ -61,6 +61,9 @@ Shader "Hidden/ObjectIDOutline"
         {
             Name "OutlineSynthesis"
 
+            // このパスだけ「背景と混ぜる」設定にする
+            Blend SrcAlpha OneMinusSrcAlpha
+
             HLSLPROGRAM
             #pragma vertex Vert // CoreUtilsのBlitter用頂点シェーダーを使用
             #pragma fragment Frag
@@ -78,24 +81,6 @@ Shader "Hidden/ObjectIDOutline"
                 float4 _OutlineColor;
                 float _OutlineThreshold;
             CBUFFER_END
-
-            // float4 Frag(Varyings input) : SV_Target
-            // {
-            //     UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
-
-            //     // IDマップをサンプリング
-            //     float id = SAMPLE_TEXTURE2D_X(_ObjectIDMap, sampler_PointClamp, input.texcoord).r;
-
-            //     // --- テスト1: IDが0より大きい場所を「真っ赤」に塗る ---
-            //     if (id > 0.0)
-            //     {
-            //         return float4(1, 0, 0, 1); // IDがある場所は赤
-            //     }
-
-            //     // --- テスト2: 本来の画面の色を少し暗くして出す（背景確認） ---
-            //     float4 sceneColor = SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_LinearClamp, input.texcoord);
-            //     return sceneColor * 0.5; 
-            // }
 
             float4 Frag(Varyings input) : SV_Target
             {
@@ -136,41 +121,12 @@ Shader "Hidden/ObjectIDOutline"
                 float edge = diff > _OutlineThreshold ? 1.0 : 0.0;
 
                 // 4. 合成 (元の色にアウトライン色を lerp)
-                float4 sceneColor = SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_LinearClamp, input.texcoord);
-                return lerp(sceneColor, _OutlineColor, edge);
-            }          
+                //float4 sceneColor = SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_LinearClamp, input.texcoord);
+                //return lerp(sceneColor, _OutlineColor, edge);
 
-            // float4 Frag(Varyings input) : SV_Target
-            // {
-            //     UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
-
-            //     // 1. 元の画面の色を取得 (_BlitTexture は Blitter が自動セット)
-            //     float4 sceneColor = SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_LinearClamp, input.texcoord);
-
-            //     // 2. IDマップをサンプリング (上下左右)
-            //     float2 uv = input.texcoord;
-            //     float2 texelSize = _ObjectIDMap_TexelSize.xy;
-
-            //     float idCenter = SAMPLE_TEXTURE2D_X(_ObjectIDMap, sampler_PointClamp, uv).r;
-            //     float idRight  = SAMPLE_TEXTURE2D_X(_ObjectIDMap, sampler_PointClamp, uv + float2(texelSize.x, 0)).r;
-            //     float idLeft   = SAMPLE_TEXTURE2D_X(_ObjectIDMap, sampler_PointClamp, uv + float2(-texelSize.x, 0)).r;
-            //     float idUp     = SAMPLE_TEXTURE2D_X(_ObjectIDMap, sampler_PointClamp, uv + float2(0, texelSize.y)).r;
-            //     float idDown   = SAMPLE_TEXTURE2D_X(_ObjectIDMap, sampler_PointClamp, uv + float2(0, -texelSize.y)).r;
-
-            //     // 3. IDの差分を計算
-            //     // 差分があれば 1.0, なければ 0.0 に近づく
-            //     float diff = 0;
-            //     diff += abs(idCenter - idRight);
-            //     diff += abs(idCenter - idLeft);
-            //     diff += abs(idCenter - idUp);
-            //     diff += abs(idCenter - idDown);
-
-            //     // 閾値判定
-            //     float edge = diff > _OutlineThreshold ? 1.0 : 0.0;
-
-            //     // 4. 合成 (元の色にアウトライン色を lerp)
-            //     return lerp(sceneColor, _OutlineColor, edge);
-            // }
+                // 中間バッファとLerpする場合は↑をつかう。こちらはAlphaBlendで解決する.
+                return float4(_OutlineColor.rgb, edge * _OutlineColor.a);
+            }
             ENDHLSL
         }
     }
