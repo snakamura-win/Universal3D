@@ -90,35 +90,41 @@ Shader "Hidden/ObjectIDOutline"
                 float2 texelSize = _ObjectIDMap_TexelSize.xy; // C#から渡された値
 
                 // 1. 中心ピクセルのIDを取得
-                float idCenter = SAMPLE_TEXTURE2D_X(_ObjectIDMap, sampler_PointClamp, uv).r;
+                float idCenter = SAMPLE_TEXTURE2D_X(_ObjectIDMap, sampler_LinearClamp, uv).r;
 
                 // 2. 探索範囲を広げる (十字方向に1〜3ピクセル先までサンプリング)
                 // ※ ここをループにしたり、斜め方向も含めるとさらに太く・綺麗になります
-                float id_R1 = SAMPLE_TEXTURE2D_X(_ObjectIDMap, sampler_PointClamp, uv + float2( texelSize.x, 0)).r;
-                float id_R2 = SAMPLE_TEXTURE2D_X(_ObjectIDMap, sampler_PointClamp, uv + float2( texelSize.x * 2.0, 0)).r;
-                float id_R3 = SAMPLE_TEXTURE2D_X(_ObjectIDMap, sampler_PointClamp, uv + float2( texelSize.x * 3.0, 0)).r;
+                float id_R1 = SAMPLE_TEXTURE2D_X(_ObjectIDMap, sampler_LinearClamp, uv + float2( texelSize.x, 0)).r;
+                float id_R2 = SAMPLE_TEXTURE2D_X(_ObjectIDMap, sampler_LinearClamp, uv + float2( texelSize.x * 2.0, 0)).r;
+                float id_R3 = SAMPLE_TEXTURE2D_X(_ObjectIDMap, sampler_LinearClamp, uv + float2( texelSize.x * 3.0, 0)).r;
 
-                float id_L1 = SAMPLE_TEXTURE2D_X(_ObjectIDMap, sampler_PointClamp, uv + float2(-texelSize.x, 0)).r;
-                float id_L2 = SAMPLE_TEXTURE2D_X(_ObjectIDMap, sampler_PointClamp, uv + float2(-texelSize.x * 2.0, 0)).r;
-                float id_L3 = SAMPLE_TEXTURE2D_X(_ObjectIDMap, sampler_PointClamp, uv + float2(-texelSize.x * 3.0, 0)).r;
+                float id_L1 = SAMPLE_TEXTURE2D_X(_ObjectIDMap, sampler_LinearClamp, uv + float2(-texelSize.x, 0)).r;
+                float id_L2 = SAMPLE_TEXTURE2D_X(_ObjectIDMap, sampler_LinearClamp, uv + float2(-texelSize.x * 2.0, 0)).r;
+                float id_L3 = SAMPLE_TEXTURE2D_X(_ObjectIDMap, sampler_LinearClamp, uv + float2(-texelSize.x * 3.0, 0)).r;
 
-                float id_U1 = SAMPLE_TEXTURE2D_X(_ObjectIDMap, sampler_PointClamp, uv + float2(0,  texelSize.y)).r;
-                float id_U2 = SAMPLE_TEXTURE2D_X(_ObjectIDMap, sampler_PointClamp, uv + float2(0,  texelSize.y * 2.0)).r;
-                float id_U3 = SAMPLE_TEXTURE2D_X(_ObjectIDMap, sampler_PointClamp, uv + float2(0,  texelSize.y * 3.0)).r;
+                float id_U1 = SAMPLE_TEXTURE2D_X(_ObjectIDMap, sampler_LinearClamp, uv + float2(0,  texelSize.y)).r;
+                float id_U2 = SAMPLE_TEXTURE2D_X(_ObjectIDMap, sampler_LinearClamp, uv + float2(0,  texelSize.y * 2.0)).r;
+                float id_U3 = SAMPLE_TEXTURE2D_X(_ObjectIDMap, sampler_LinearClamp, uv + float2(0,  texelSize.y * 3.0)).r;
 
-                float id_D1 = SAMPLE_TEXTURE2D_X(_ObjectIDMap, sampler_PointClamp, uv + float2(0, -texelSize.y)).r;
-                float id_D2 = SAMPLE_TEXTURE2D_X(_ObjectIDMap, sampler_PointClamp, uv + float2(0, -texelSize.y * 2.0)).r;
-                float id_D3 = SAMPLE_TEXTURE2D_X(_ObjectIDMap, sampler_PointClamp, uv + float2(0, -texelSize.y * 3.0)).r;
+                float id_D1 = SAMPLE_TEXTURE2D_X(_ObjectIDMap, sampler_LinearClamp, uv + float2(0, -texelSize.y)).r;
+                float id_D2 = SAMPLE_TEXTURE2D_X(_ObjectIDMap, sampler_LinearClamp, uv + float2(0, -texelSize.y * 2.0)).r;
+                float id_D3 = SAMPLE_TEXTURE2D_X(_ObjectIDMap, sampler_LinearClamp, uv + float2(0, -texelSize.y * 3.0)).r;
 
                 // 3. IDの差分を計算
                 float diff = 0;
-                diff += abs(idCenter - id_R1) + abs(idCenter - id_R2) + abs(idCenter - id_R3);
-                diff += abs(idCenter - id_L1) + abs(idCenter - id_L2) + abs(idCenter - id_L3);
-                diff += abs(idCenter - id_U1) + abs(idCenter - id_U2) + abs(idCenter - id_U3);
-                diff += abs(idCenter - id_D1) + abs(idCenter - id_D2) + abs(idCenter - id_D3);
+                diff += abs(idCenter - id_R1);// + abs(idCenter - id_R2) + abs(idCenter - id_R3);
+                diff += abs(idCenter - id_L1);// + abs(idCenter - id_L2) + abs(idCenter - id_L3);
+                diff += abs(idCenter - id_U1);// + abs(idCenter - id_U2) + abs(idCenter - id_U3);
+                diff += abs(idCenter - id_D1);// + abs(idCenter - id_D2) + abs(idCenter - id_D3);
 
-                // 閾値判定
-                float edge = diff > _OutlineThreshold ? 1.0 : 0.0;
+                // 閾値判定(0 or 1)
+                // float edge = diff > _OutlineThreshold ? 1.0 : 0.0;
+
+                // 閾値判定(SmoothStepで滑らかに)
+                // 例: 閾値の 50% から 100% の間でフェードさせる
+                float fadeStart = 0.0;
+                float fadeEnd = 1.0;
+                float edge = smoothstep(fadeStart, fadeEnd, diff);
 
                 // 4. 合成 (元の色にアウトライン色を lerp)
                 //float4 sceneColor = SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_LinearClamp, input.texcoord);
@@ -127,6 +133,7 @@ Shader "Hidden/ObjectIDOutline"
                 // 中間バッファとLerpする場合は↑をつかう。こちらはAlphaBlendで解決する.
                 return float4(_OutlineColor.rgb, edge * _OutlineColor.a);
             }
+
             ENDHLSL
         }
     }

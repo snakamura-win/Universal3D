@@ -29,7 +29,7 @@ public class OutlineFeature : ScriptableRendererFeature
         m_Pass = new OutlineRenderPass(m_Material);
 
         // 実行タイミング：透明物の描画後（ポストプロセスに近いタイミング）
-        m_Pass.renderPassEvent = RenderPassEvent.AfterRenderingOpaques;
+        m_Pass.renderPassEvent = RenderPassEvent.AfterRenderingSkybox;
     }
 
     // 毎フレーム、レンダラーにパスを登録する

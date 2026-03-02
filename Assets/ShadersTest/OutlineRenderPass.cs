@@ -31,8 +31,12 @@ public class OutlineRenderPass : ScriptableRenderPass
         // 2. 中間テクスチャの記述（メインバッファと同じ設定）
         var desc = renderGraph.GetTextureDesc(srcColor);
         desc.name = "ObjectMap";
+        // 解像度を半分に
+        desc.width = Mathf.Max(1, desc.width / 2);
+        desc.height = Mathf.Max(1, desc.height / 2);
         desc.format = GraphicsFormat.R8_UNorm;
         desc.depthBufferBits = 0; // カラーのみなのでデプスは不要
+        desc.filterMode = FilterMode.Bilinear;
         TextureHandle intermediate = renderGraph.CreateTexture(desc);
 
         // "OutlineTarget" というタグを持っているパス（＝キーワードが設定可能なパス）だけを収集
@@ -44,19 +48,7 @@ public class OutlineRenderPass : ScriptableRenderPass
         desc2.renderQueueRange = RenderQueueRange.opaque;
         desc2.overrideMaterial = _material; 
         desc2.overrideMaterialPassIndex = 0;
-
-        // 
         RendererListHandle rlHandle = renderGraph.CreateRendererList(desc2);
-
-        // 1. 現在の画面を保存するための一時バッファを作成
-        var desc3 = renderGraph.GetTextureDesc(srcColor);
-        desc3.name = "CopyOfFrameBuffer";
-        desc3.depthBufferBits = 0; // カラーコピーなのでデプスは不要
-        TextureHandle tempColor = renderGraph.CreateTexture(desc3);
-
-        // --- PASS 2A: 現在の画面を一時バッファへ退避 (Copy) ---
-        // ※これをしないと、合成時に「古い画面」を参照できません
-        renderGraph.AddBlitPass(srcColor, tempColor, Vector2.one, Vector2.zero);
 
         // 1. RecordRenderGraph の中でパスを定義する際
         using (var builder = renderGraph.AddRasterRenderPass<PassData>("ObjectMapPass", out var passData))
@@ -89,10 +81,8 @@ public class OutlineRenderPass : ScriptableRenderPass
             // 出力：元のフレームバッファ(srcColor)へ直接書き込む！(AlphaBlendしたいのでReadWrite指定)
             builder.SetRenderAttachment(srcColor, 0, AccessFlags.ReadWrite);
 
-            builder.AllowPassCulling(false);
+            //builder.AllowPassCulling(false);
 
-            //postData.src = tempColor; // コピーしたフレームバッファ.
-            postData.src = intermediate;
             postData.idMap = intermediate; // オブジェクトMAP.
             postData.postMat = _material; // アウトライン用のポストマテリアル.
 
@@ -111,10 +101,8 @@ public class OutlineRenderPass : ScriptableRenderPass
                 // ★ 保存しておいたサイズをセット
                 data.postMat.SetVector("_ObjectIDMap_TexelSize", data.texelSize);
                 
-                // temp(コピー) を読み込んで、srcColor(メイン) にアウトラインを乗せて描く
-                //Blitter.BlitTexture(context.cmd, data.src, new Vector4(1, 1, 0, 0), data.postMat, 1);
-                //context.cmd.DrawProcedural(Matrix4x4.identity, data.postMat, 1, MeshTopology.Triangles, 3);
-                Blitter.BlitTexture(context.cmd, data.src, new Vector4(1, 1, 0, 0), data.postMat, 1);
+                // srcColor(メイン) にAlphaBlendでエッジ描く
+                Blitter.BlitTexture(context.cmd, data.idMap, new Vector4(1, 1, 0, 0), data.postMat, 1);
             });
         }
     }
@@ -133,9 +121,6 @@ public class OutlineRenderPass : ScriptableRenderPass
         // ポストプロセス（エッジ検出）用のパスを持つマテリアル
         public Material postMat;
 
-        // カラーバッファを格納した中間バッファのハンドル
-        public TextureHandle src;
-
-        public Vector4 texelSize; // ★これを見越して追加        
+        public Vector4 texelSize;
     }
 }
