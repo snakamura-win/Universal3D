@@ -1,5 +1,10 @@
 Shader "Hidden/JFA_Seed"
 {
+    Properties
+    {
+        _StepSize("Step Size", Vector) = (1.0,1.0,0.0,0.0)  // ← これを追加！
+        // 他のプロパティ...
+    }
     SubShader
     {
         Tags { "RenderPipeline" = "UniversalPipeline" }
@@ -59,8 +64,7 @@ Shader "Hidden/JFA_Seed"
 
             // ObjectMapWriter.shader 内
             CBUFFER_START(JfaParams)
-                float _StepSize;
-                float3 _Padding; // 16byteアライメントのための詰め物
+                float2 _StepSize;
             CBUFFER_END
 
             float4 Frag(Varyings input) : SV_Target

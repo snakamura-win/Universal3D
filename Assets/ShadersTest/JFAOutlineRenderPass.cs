@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using Unity.Cinemachine;
 using UnityEngine;
 using UnityEngine.Experimental.Rendering;
 using UnityEngine.Rendering;
@@ -23,27 +22,37 @@ public class JFAOutlineRenderPass : ScriptableRenderPass
 
     private Material GetMaterialInstance(int index)
     {
-        // 必要な分だけインスタンスを生成・再利用
+        // リストのサイズを確保
         while (_jfaMaterialPool.Count <= index)
         {
-            // CoreUtils.CreateEngineMaterial(_seedMaterial) ではなく
-            // 標準のコンストラクタでマテリアルを複製する
-            Material newMat = new Material(_seedMaterial);
-            
-            // 名前をつけておくと FrameDebugger で追いやすくなります
-            newMat.name = $"JFA_Step_Material_{index}";
-            
-            _jfaMaterialPool.Add(newMat);
+            _jfaMaterialPool.Add(null);
         }
+
+        // シーン遷移などで null になっていたら再生成
+        if (_jfaMaterialPool[index] == null)
+        {
+            Material newMat = new Material(_seedMaterial);
+            newMat.name = $"JFA_Step_Material_{index}";
+            // シーン遷移で勝手に破棄されないようフラグを立てる（任意）
+            newMat.hideFlags = HideFlags.DontSave; 
+            _jfaMaterialPool[index] = newMat;
+        }
+
         return _jfaMaterialPool[index];
     }
 
     // 外部から破棄するためのメソッド（RendererData等で呼び出す）
     public void Cleanup()
     {
+        if (_jfaMaterialPool == null) return;
         foreach (var mat in _jfaMaterialPool)
         {
-            if (mat != null) CoreUtils.Destroy(mat);
+            if (mat != null) 
+            {
+                // エディタ実行中か否かで破棄方法を変えるのが一般的
+                if (Application.isPlaying) Object.Destroy(mat);
+                else Object.DestroyImmediate(mat);
+            }
         }
         _jfaMaterialPool.Clear();
     }
@@ -66,8 +75,8 @@ public class JFAOutlineRenderPass : ScriptableRenderPass
 
         // RendererList の設定
         var sortingSettings = new SortingSettings(camera);
-        // DrawRendererList を使う場合、ShaderTagId は元のオブジェクトが持つタグ（"UniversalForward"等）を指定
-        var renderListDesc = new RendererListDesc(new ShaderTagId("UniversalForward"), universalData.cullResults, camera);
+        // DrawRendererList を使う場合、ShaderTagId は元のオブジェクトが持つタグ（"OutlineTarget"等）を指定
+        var renderListDesc = new RendererListDesc(new ShaderTagId("OutlineTarget"), universalData.cullResults, camera);
         renderListDesc.renderingLayerMask = uint.MaxValue;
         renderListDesc.renderQueueRange = RenderQueueRange.opaque;
         renderListDesc.overrideMaterial = _material; // ObjectMap 書き出し用シェーダー
