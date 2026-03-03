@@ -13,6 +13,8 @@ public class JFAOutlineRenderPass : ScriptableRenderPass
 
     private List<Material> _jfaMaterialPool = new List<Material>();
 
+    private int _jfaResolveDiv = 4;
+
     public JFAOutlineRenderPass(Material objectMapMat, Material jfaMat)
     {
         _objectMapMaterial = objectMapMat;
@@ -64,19 +66,10 @@ public class JFAOutlineRenderPass : ScriptableRenderPass
         // プロパティで RenderQueueRange を明示的に指定する必要があります。
         // 1. コンストラクタで基本情報を渡す
         var renderListDesc = new RendererListDesc(new ShaderTagId("OutlineTarget"), universalData.cullResults, cameraData.camera);
-
-        // 2. 公開されているプロパティを埋める
-        // ArgumentException 回避のため、ここを明示的にセット
         renderListDesc.renderQueueRange = RenderQueueRange.opaque; 
-
-        // ソート順（不透明オブジェクトの標準的な順序）
         renderListDesc.sortingCriteria = SortingCriteria.CommonOpaque;
-
-        // その他のオーバーライド設定
         renderListDesc.overrideMaterial = _objectMapMaterial;
         renderListDesc.overrideMaterialPassIndex = 0;
-
-        // マスク設定（デフォルトでもセットされますが念のため）
         renderListDesc.layerMask = -1;
         renderListDesc.renderingLayerMask = uint.MaxValue;
 
@@ -98,12 +91,12 @@ public class JFAOutlineRenderPass : ScriptableRenderPass
         }
 
         // --- 2. JFA Seed Pass (境界1px抽出) ---
-        var jfaDesc = new TextureDesc(cameraTargetDesc.width, cameraTargetDesc.height) {
+        var jfaDesc = new TextureDesc(cameraTargetDesc.width/_jfaResolveDiv, cameraTargetDesc.height/_jfaResolveDiv) {
             format = GraphicsFormat.R16G16B16A16_SFloat,
-            name = "JFA_Buffer_A"
+            name = "JFA_Buffer_A",
+            filterMode = FilterMode.Point
         };
         TextureHandle seedMap = renderGraph.CreateTexture(jfaDesc);
-
         using (var builder = renderGraph.AddRasterRenderPass<SeedPassData>("JFA_Seed_Pass", out var passData))
         {
             builder.UseTexture(objectMap, AccessFlags.Read);
@@ -117,20 +110,23 @@ public class JFAOutlineRenderPass : ScriptableRenderPass
             });
         }
 
-        // --- 3. JFA Jump Passes (ピンポン) ---
+        // RecordRenderGraph 内のループ処理部分を差し替え
+        // --- 3. JFA Jump Passes ---
         TextureHandle jfaB = renderGraph.CreateTexture(jfaDesc);
-        int maxPixels = 64; // 必要に応じて調整
-        int iterations = Mathf.CeilToInt(Mathf.Log(maxPixels, 2));
+        int maxPixels = 64; // アウトラインの最大太さ（フル解像度基準）
+        // フル解像度基準でイテレーションを計算（64なら6回だが、余裕を見て+1しても良い）
+        int iterations = Mathf.CeilToInt(Mathf.Log(maxPixels, 2)); 
 
         TextureHandle currentSrc = seedMap;
         TextureHandle currentDst = jfaB;
 
         for (int i = iterations - 1; i >= 0; i--)
         {
-            float stepSize = Mathf.Pow(2, i);
+            float fullStep = Mathf.Pow(2, i);
+            float stepSize = fullStep / _jfaResolveDiv; // フル解像度1pxまで追い込むためのサブピクセル計算
+
             int poolIndex = (iterations - 1) - i;
-            
-            using (var builder = renderGraph.AddRasterRenderPass<JumpPassData>($"JFA_Jump_Step_{stepSize}", out var passData))
+            using (var builder = renderGraph.AddRasterRenderPass<JumpPassData>($"JFA_Jump_Step_{fullStep}px", out var passData))
             {
                 var instance = GetMaterialInstance(poolIndex);
                 builder.UseTexture(currentSrc, AccessFlags.Read);
@@ -141,7 +137,6 @@ public class JFAOutlineRenderPass : ScriptableRenderPass
 
                 builder.SetRenderFunc((JumpPassData data, RasterGraphContext context) => {
                     data.jfaInstance.SetVector("_StepSize", new Vector2(data.stepSize, data.stepSize));
-                    // Pass 1 を実行
                     Blitter.BlitTexture(context.cmd, data.src, new Vector4(1, 1, 0, 0), data.jfaInstance, 1);
                 });
 
@@ -151,7 +146,7 @@ public class JFAOutlineRenderPass : ScriptableRenderPass
             }
         }
 
-        // --- 4. Resolve Pass (最終描画) ---
+        // --- 4. Resolve Pass (テクセルサイズ情報の提供) ---
         using (var builder = renderGraph.AddRasterRenderPass<ResolveData>("JFA_Resolve", out var passData))
         {
             builder.UseTexture(currentSrc, AccessFlags.Read);
@@ -159,12 +154,12 @@ public class JFAOutlineRenderPass : ScriptableRenderPass
             passData.jfaResult = currentSrc;
             passData.objectMap = objectMap;
             passData.jfaMaterial = _jfaBaseMaterial;
-
             builder.SetRenderAttachment(resourceData.activeColorTexture, 0, AccessFlags.Write);
 
             builder.SetRenderFunc((ResolveData data, RasterGraphContext context) => {
+                // フル解像度のサイズ情報を渡す（盾のロジック用）
+                data.jfaMaterial.SetVector("_ObjectMap_TexelSize", new Vector4(1.0f/cameraTargetDesc.width, 1.0f/cameraTargetDesc.height, cameraTargetDesc.width, cameraTargetDesc.height));
                 data.jfaMaterial.SetTexture("_ObjectMap", data.objectMap);
-                // Pass 2 を実行
                 Blitter.BlitTexture(context.cmd, data.jfaResult, new Vector4(1, 1, 0, 0), data.jfaMaterial, 2);
             });
         }
