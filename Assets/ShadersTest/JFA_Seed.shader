@@ -57,8 +57,11 @@ Shader "Hidden/JFA_Seed"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.core/Runtime/Utilities/Blit.hlsl"
 
-            // _BlitTexture には「1つ前のパスの結果」が入る
-            float2 _StepSize; // C#から渡すジャンプ距離 (例: 8.0, 4.0...)
+            // ObjectMapWriter.shader 内
+            CBUFFER_START(JfaParams)
+                float _StepSize;
+                float3 _Padding; // 16byteアライメントのための詰め物
+            CBUFFER_END
 
             float4 Frag(Varyings input) : SV_Target
             {

@@ -21,7 +21,7 @@ public class JFAOutlineFeature : ScriptableRendererFeature
     // 毎フレーム、レンダラーにパスを登録する
     public override void AddRenderPasses(ScriptableRenderer renderer, ref RenderingData renderingData)
     {
-        if (m_Material == null) return;
+        if (m_Material == null || m_Pass == null) return;
 
         // パスをレンダリングキューに追加
         renderer.EnqueuePass(m_Pass);
@@ -30,5 +30,10 @@ public class JFAOutlineFeature : ScriptableRendererFeature
     // メモリリーク防止：マテリアルを破棄
     protected override void Dispose(bool disposing)
     {
+        if (m_Pass!=null)
+        {
+            m_Pass.Cleanup();
+            m_Pass = null;
+        }
     }
 }

@@ -16,10 +16,4 @@ public class SetObjectID : MonoBehaviour
         mpb.SetFloat("_OutlineWidth", _outlineWidht);
         renderer.SetPropertyBlock(mpb);
     }
-
-    // Update is called once per frame
-    void Update()
-    {
-        
-    }
 }
