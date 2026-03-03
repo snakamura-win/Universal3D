@@ -1,60 +1,70 @@
-// ObjectMapWriter.shader
 Shader "Hidden/JFAObjectMapWriter"
 {
     Properties {
         _ObjectID ("Object ID", Float) = 0.0
-        _OutlineWidth ("Outline Width", Float) = 0.00
+        _OutlineWidth ("Outline Width", Float) = 0.0
+        _Priority ("Priority (0-255)", Float) = 128.0 // 追加：前後関係を制御する嘘のZ
     }
     SubShader {
         Tags { "RenderType"="Opaque" }
         Pass {
             Name "JFAObjectMap"
-            // LightModeタグを独自のものにする（RenderGraphでこれを狙い撃ちして描画するため）
             Tags { "LightMode"="ObjectOutlineMap" }
 
             HLSLPROGRAM
             #pragma vertex vert
             #pragma fragment frag
+            #pragma multi_compile_instancing // インスタンシング対応を明示
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 
             struct Attributes {
                 float4 positionOS : POSITION;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
             struct Varyings {
                 float4 positionCS : SV_POSITION;
                 float2 screenUV : TEXCOORD0;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
-            // ObjectMapWriter.shader 内
             UNITY_INSTANCING_BUFFER_START(Props)
                 UNITY_DEFINE_INSTANCED_PROP(float, _ObjectID)
                 UNITY_DEFINE_INSTANCED_PROP(float, _OutlineWidth)
+                UNITY_DEFINE_INSTANCED_PROP(float, _Priority)
             UNITY_INSTANCING_BUFFER_END(Props)
 
             Varyings vert(Attributes input) {
                 Varyings output;
+                UNITY_SETUP_INSTANCE_ID(input);
+                UNITY_TRANSFER_INSTANCE_ID(input, output);
+
                 VertexPositionInputs vertexInput = GetVertexPositionInputs(input.positionOS.xyz);
                 output.positionCS = vertexInput.positionCS;
                 
-                // 画面上のUV座標を計算
-                float4 projPos = output.positionCS;
-                float2 uv = projPos.xy / projPos.w;
-                // [-1, 1] -> [0, 1] に変換
-                output.screenUV = uv * 0.5 + 0.5;
-                #if UNITY_UV_STARTS_AT_TOP
-                    output.screenUV.y = 1.0 - output.screenUV.y;
-                #endif
+                // ScreenUVの計算（ComputeScreenPosの方が安全です）
+                float4 scrPos = ComputeScreenPos(output.positionCS);
+                output.screenUV = scrPos.xy / scrPos.w;
+
                 return output;
             }
 
             float4 frag(Varyings input) : SV_Target {
-                // インスタンシングされている場合は各オブジェクトの値を、
-                // そうでない場合は MaterialPropertyBlock の値を参照する
+                UNITY_SETUP_INSTANCE_ID(input);
+
                 float id = UNITY_ACCESS_INSTANCED_PROP(Props, _ObjectID);
                 float width = UNITY_ACCESS_INSTANCED_PROP(Props, _OutlineWidth);
+                float priority = UNITY_ACCESS_INSTANCED_PROP(Props, _Priority);
                 
-                return float4(input.screenUV, id, width);
+                // --- パッキング戦略 ---
+                // R, G: 自分のピクセル座標 (JFAの初期化で使用)
+                // B: ID と Priority をパッキング
+                //    Priorityを整数部、IDを小数部に置くと、比較が楽になります
+                //    例: 128.0 (Priority) + (ID / 1000.0)
+                float packedID = priority + (id * 0.001);
+
+                // A: 幅（そのまま渡す）
+                return float4(input.screenUV, packedID, width, 1.0);
             }
             ENDHLSL
         }

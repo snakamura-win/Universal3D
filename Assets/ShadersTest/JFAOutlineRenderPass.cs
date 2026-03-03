@@ -98,7 +98,7 @@ public class JFAOutlineRenderPass : ScriptableRenderPass
             builder.SetRenderFunc((PassData data, RasterGraphContext context) =>
             {
                 // ID=0, 座標=-10 などでクリア
-                context.cmd.ClearRenderTarget(false, true, new Color(-10, -10, 0, 0));
+                context.cmd.ClearRenderTarget(false, true, new Color(-1.0f, -1.0f, 0, 0));
                 context.cmd.DrawRendererList(data.rendererList);
             });
         }
