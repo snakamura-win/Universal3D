@@ -73,6 +73,9 @@ Shader "Universal Render Pipeline/LitCustom"
         [HideInInspector][NoScaleOffset]unity_Lightmaps("unity_Lightmaps", 2DArray) = "" {}
         [HideInInspector][NoScaleOffset]unity_LightmapsInd("unity_LightmapsInd", 2DArray) = "" {}
         [HideInInspector][NoScaleOffset]unity_ShadowMasks("unity_ShadowMasks", 2DArray) = "" {}
+
+        // Outlineパスでの書換え用.
+        [HideInInspector] _ObjectID("Internal Object ID", Float) = 0.0
     }
 
     SubShader
@@ -553,7 +556,7 @@ Shader "Universal Render Pipeline/LitCustom"
             };
 
             // C#からMaterialPropertyBlockで渡されるID
-            CBUFFER_START(UnityPerMaterial)
+            CBUFFER_START(OutlineIDBuffer)
                 float _ObjectID;
             CBUFFER_END
 

@@ -2,8 +2,8 @@
 Shader "Hidden/JFAObjectMapWriter"
 {
     Properties {
-        _ObjectID ("Object ID", Float) = 1.0
-        _OutlineWidth ("Outline Width", Float) = 0.02
+        _ObjectID ("Object ID", Float) = 0.0
+        _OutlineWidth ("Outline Width", Float) = 0.00
     }
     SubShader {
         Tags { "RenderType"="Opaque" }

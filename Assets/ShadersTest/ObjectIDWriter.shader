@@ -1,28 +1,18 @@
 Shader "Hidden/ObjectIDOutline"
 {
-    Properties
-    {
-        // Pass 0 で使用：各オブジェクトから注入されるID
-        _ObjectID("Object ID", Float) = 0.0
-        
+    Properties {
+        _ObjectID ("Object ID", Float) = 0.0
+
         // Pass 1 で使用：インスペクターで調整したい場合
         _OutlineColor("Outline Color", Color) = (0, 0, 1, 1)
         _OutlineThreshold("Threshold", Range(0.0, 0.1)) = 0.001
     }
-
-    SubShader
-    {
-        Tags { "RenderPipeline" = "UniversalPipeline" }
-        ZTest Always 
-        ZWrite Off 
-        Cull Off
-
-        // ------------------------------------------------------------------
-        // Pass 0: Object ID Map 描画用 (overrideMaterialとして使用)
-        // ------------------------------------------------------------------
-        Pass
-        {
-            Name "ObjectIDPass"
+    SubShader {
+        Tags { "RenderType"="Opaque" }
+        Pass {
+            Name "ObjectMap"
+            // LightModeタグを独自のものにする（RenderGraphでこれを狙い撃ちして描画するため）
+            Tags { "LightMode"="ObjectOutlineMap" }
 
             HLSLPROGRAM
             #pragma vertex vert
@@ -32,34 +22,39 @@ Shader "Hidden/ObjectIDOutline"
             struct Attributes {
                 float4 positionOS : POSITION;
             };
+
             struct Varyings {
                 float4 positionCS : SV_POSITION;
             };
 
-            // MaterialPropertyBlock からの値を反映させるための器
-            CBUFFER_START(UnityPerMaterial)
-                float _ObjectID;
-            CBUFFER_END
+            // ObjectMapWriter.shader 内
+            UNITY_INSTANCING_BUFFER_START(Props)
+                UNITY_DEFINE_INSTANCED_PROP(float, _ObjectID)
+            UNITY_INSTANCING_BUFFER_END(Props)
 
             Varyings vert(Attributes input) {
                 Varyings output;
-                output.positionCS = TransformObjectToHClip(input.positionOS.xyz);
+                VertexPositionInputs vertexInput = GetVertexPositionInputs(input.positionOS.xyz);
+                output.positionCS = vertexInput.positionCS;
                 return output;
             }
 
             float4 frag(Varyings input) : SV_Target {
-                // RチャンネルにIDを書き込む
-                return float4(_ObjectID, 0, 0, 1);
+                float id = UNITY_ACCESS_INSTANCED_PROP(Props, _ObjectID);
+                return float4(id, 0.0, 0.0, 1.0);
             }
             ENDHLSL
         }
-
         // ------------------------------------------------------------------
         // Pass 1: Edge Detection & Synthesis (Blitter.BlitTextureで使用)
         // ------------------------------------------------------------------
         Pass
         {
             Name "OutlineSynthesis"
+
+            ZTest Always 
+            ZWrite Off 
+            Cull Off
 
             // このパスだけ「背景と混ぜる」設定にする
             Blend SrcAlpha OneMinusSrcAlpha
@@ -133,7 +128,6 @@ Shader "Hidden/ObjectIDOutline"
                 // 中間バッファとLerpする場合は↑をつかう。こちらはAlphaBlendで解決する.
                 return float4(_OutlineColor.rgb, edge * _OutlineColor.a);
             }
-
             ENDHLSL
         }
     }

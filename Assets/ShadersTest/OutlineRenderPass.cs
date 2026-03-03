@@ -23,50 +23,46 @@ public class OutlineRenderPass : ScriptableRenderPass
         UniversalCameraData cameraData = frameData.Get<UniversalCameraData>();
         UniversalRenderingData universalData = frameData.Get<UniversalRenderingData>();
         var camera = cameraData.camera;
+        var cameraTargetDesc = cameraData.cameraTargetDescriptor;
 
         // 1. 現在のバックバッファ（カラー）を取得
         TextureHandle srcColor = resourceData.activeColorTexture;
         if (!srcColor.IsValid()) return;
 
-        // 2. 中間テクスチャの記述（メインバッファと同じ設定）
-        var desc = renderGraph.GetTextureDesc(srcColor);
-        desc.name = "ObjectMap";
-        // 解像度を半分に
-        desc.width = Mathf.Max(1, desc.width / 2);
-        desc.height = Mathf.Max(1, desc.height / 2);
-        desc.format = GraphicsFormat.R8_UNorm;
-        desc.depthBufferBits = 0; // カラーのみなのでデプスは不要
-        desc.filterMode = FilterMode.Bilinear;
-        TextureHandle intermediate = renderGraph.CreateTexture(desc);
+        // ObjectMap テクスチャの定義
+        var texDesc = new TextureDesc(cameraTargetDesc.width, cameraTargetDesc.height) {
+            format = GraphicsFormat.R16G16B16A16_SFloat,
+            depthBufferBits = DepthBits.None,
+            name = "ObjectMap"
+        };
+        TextureHandle objectMap = renderGraph.CreateTexture(texDesc);
 
-        // "OutlineTarget" というタグを持っているパス（＝キーワードが設定可能なパス）だけを収集
-        var shaderTagId = new ShaderTagId("OutlineTarget");
-        var desc2 = new RendererListDesc(shaderTagId, universalData.cullResults, camera);
+        // RendererList の設定
+        var sortingSettings = new SortingSettings(camera);
+        // DrawRendererList を使う場合、ShaderTagId は元のオブジェクトが持つタグ（"OutlineTarget"等）を指定
+        var renderListDesc = new RendererListDesc(new ShaderTagId("OutlineTarget"), universalData.cullResults, camera);
+        renderListDesc.renderingLayerMask = uint.MaxValue;
+        renderListDesc.renderQueueRange = RenderQueueRange.opaque;
+        renderListDesc.overrideMaterial = _material; // ObjectMap 書き出し用シェーダー
+        renderListDesc.overrideMaterialPassIndex = 0;
+        
+        RendererListHandle rlHandle = renderGraph.CreateRendererList(renderListDesc);
 
-        // ★ ここで単一のマテリアルで上書きして描画！
-        desc2.renderingLayerMask = uint.MaxValue;
-        desc2.renderQueueRange = RenderQueueRange.opaque;
-        desc2.overrideMaterial = _material; 
-        desc2.overrideMaterialPassIndex = 0;
-        RendererListHandle rlHandle = renderGraph.CreateRendererList(desc2);
-
-        // 1. RecordRenderGraph の中でパスを定義する際
-        using (var builder = renderGraph.AddRasterRenderPass<PassData>("ObjectMapPass", out var passData))
+        // ラスタライズパスの登録
+        using (var builder = renderGraph.AddRasterRenderPass<PassData>("WriteObjectMap", out var passData))
         {
-            // ★ ここが書き込み先の指定！
-            // 第1引数に書き込みたいテクスチャのハンドル、第2引数にインデックス(0)を渡します。
-            builder.SetRenderAttachment(intermediate, 0, AccessFlags.Write);
-            builder.AllowPassCulling(false); // 必要に応じて
-
-            // RendererListの設定（中身は省略）
-            builder.UseRendererList(rlHandle);
+            builder.AllowPassCulling(false);
             passData.rendererList = rlHandle;
+            builder.UseRendererList(rlHandle); // Render Graph にリストの使用を通知
+            
+            builder.SetRenderAttachment(objectMap, 0, AccessFlags.Write);
+            // メインの深度テクスチャを再利用して、不透明物との前後関係を一致させる
+            builder.SetRenderAttachmentDepth(resourceData.activeDepthTexture, AccessFlags.Read);
 
             builder.SetRenderFunc((PassData data, RasterGraphContext context) =>
             {
-                // ここで実行される DrawRendererList は、
-                // 上で SetRenderAttachment されたテクスチャに対して描き込みます。
-                context.cmd.ClearRenderTarget(true, true, Color.clear);
+                // ID=0, 座標=-10 などでクリア
+                context.cmd.ClearRenderTarget(false, true, new Color(-10, -10, 0, 0));
                 context.cmd.DrawRendererList(data.rendererList);
             });
         }
@@ -75,27 +71,22 @@ public class OutlineRenderPass : ScriptableRenderPass
         using (var builder = renderGraph.AddRasterRenderPass<PostPassData>("OutlinePostPass", out var postData))
         {
             // 入力：コピーした画面(tempColor) + IDマップ(idMap)
-            //builder.UseTexture(tempColor, AccessFlags.Read);
-            builder.UseTexture(intermediate, AccessFlags.Read);
+            builder.UseTexture(objectMap, AccessFlags.Read);
             
             // 出力：元のフレームバッファ(srcColor)へ直接書き込む！(AlphaBlendしたいのでReadWrite指定)
             builder.SetRenderAttachment(srcColor, 0, AccessFlags.ReadWrite);
 
-            //builder.AllowPassCulling(false);
-
-            postData.idMap = intermediate; // オブジェクトMAP.
+            postData.idMap = objectMap; // オブジェクトMAP.
             postData.postMat = _material; // アウトライン用のポストマテリアル.
 
             // TextureDesc からサイズを取得して Vector4 を作成
-            var idDesc = renderGraph.GetTextureDesc(intermediate);
+            var idDesc = renderGraph.GetTextureDesc(objectMap);
             float w = idDesc.width;
             float h = idDesc.height;
             postData.texelSize = new Vector4(1f / w, 1f / h, w, h);        
 
             builder.SetRenderFunc((PostPassData data, RasterGraphContext context) =>
             {
-                //Debug.Log("Outline Pass Executing!"); // これがコンソールに出るか？
-
                 data.postMat.SetTexture("_ObjectIDMap", data.idMap);
 
                 // ★ 保存しておいたサイズをセット

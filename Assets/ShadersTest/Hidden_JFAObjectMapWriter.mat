@@ -25,8 +25,8 @@ Material:
     m_TexEnvs: []
     m_Ints: []
     m_Floats:
-    - _ObjectID: 1
-    - _OutlineWidth: 0.02
+    - _ObjectID: 0
+    - _OutlineWidth: 0
     m_Colors: []
   m_BuildTextureStacks: []
   m_AllowLocking: 1
