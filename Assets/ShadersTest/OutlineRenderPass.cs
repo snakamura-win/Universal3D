@@ -3,7 +3,6 @@ using UnityEngine.Experimental.Rendering;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.RendererUtils;
 using UnityEngine.Rendering.RenderGraphModule;
-using UnityEngine.Rendering.RenderGraphModule.Util;
 using UnityEngine.Rendering.Universal;
 
 public class OutlineRenderPass : ScriptableRenderPass
@@ -51,7 +50,6 @@ public class OutlineRenderPass : ScriptableRenderPass
         // ラスタライズパスの登録
         using (var builder = renderGraph.AddRasterRenderPass<PassData>("WriteObjectMap", out var passData))
         {
-            builder.AllowPassCulling(false);
             passData.rendererList = rlHandle;
             builder.UseRendererList(rlHandle); // Render Graph にリストの使用を通知
             
@@ -62,7 +60,7 @@ public class OutlineRenderPass : ScriptableRenderPass
             builder.SetRenderFunc((PassData data, RasterGraphContext context) =>
             {
                 // ID=0, 座標=-10 などでクリア
-                context.cmd.ClearRenderTarget(false, true, new Color(-10, -10, 0, 0));
+                context.cmd.ClearRenderTarget(false, true, new Color(0, 0, 0, 0));
                 context.cmd.DrawRendererList(data.rendererList);
             });
         }

@@ -6,10 +6,6 @@ public class OutlineFeature : ScriptableRendererFeature
 {
     [SerializeField] private Shader m_Shader;
     private Material m_Material;
-
-    [SerializeField] private Shader m_PostShader;
-    private Material m_PostMaterial;
-
     private OutlineRenderPass m_Pass;
 
     // Featureの初期化：エディタで設定を変更した際などに呼ばれる
