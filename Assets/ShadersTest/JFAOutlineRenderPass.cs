@@ -116,12 +116,12 @@ public override void RecordRenderGraph(RenderGraph renderGraph, ContextContainer
 
             passData.seedMaterial = _seedMaterial;
 
-            float currentStep = stepSize; // クロージャ用
+            passData.stepSize = stepSize;
 
             builder.SetRenderFunc((JumpPassData data, RasterGraphContext context) =>
             {
-                passData.seedMaterial.SetVector("_StepSize", new Vector2(currentStep, currentStep));
-                Blitter.BlitTexture(context.cmd, data.src, new Vector4(1, 1, 0, 0), passData.seedMaterial, 1);
+                data.seedMaterial.SetVector("_StepSize", new Vector2(data.stepSize, data.stepSize));
+                Blitter.BlitTexture(context.cmd, data.src, new Vector4(1, 1, 0, 0), data.seedMaterial, 1);
             });
 
             // AとBを入れ替える（ピンポン）
@@ -150,10 +150,10 @@ public override void RecordRenderGraph(RenderGraph renderGraph, ContextContainer
 
         builder.SetRenderFunc((ResolveData data, RasterGraphContext context) =>
         {
-            passData.seedMaterial.SetTexture("_ObjectMap", data.objectMap);
+            data.seedMaterial.SetTexture("_ObjectMap", data.objectMap);
             
             // Blend On / SrcAlpha OneMinusSrcAlpha の設定をしたマテリアルを使用
-            Blitter.BlitTexture(context.cmd, data.jfaResult, new Vector4(1,1,0,0), passData.seedMaterial, 2);
+            Blitter.BlitTexture(context.cmd, data.jfaResult, new Vector4(1,1,0,0), data.seedMaterial, 2);
         });
     }
 }
@@ -173,6 +173,8 @@ public override void RecordRenderGraph(RenderGraph renderGraph, ContextContainer
     {
         public TextureHandle src;  // 2Pass目の最終出力.
         public Material seedMaterial;
+
+        public float stepSize;
     }
 
     private class ResolveData
