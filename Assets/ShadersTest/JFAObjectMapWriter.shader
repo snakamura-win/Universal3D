@@ -42,8 +42,9 @@ Shader "Hidden/JFAObjectMapWriter"
                 VertexPositionInputs vertexInput = GetVertexPositionInputs(input.positionOS.xyz);
                 output.positionCS = vertexInput.positionCS;
                 
-                // ScreenUVの計算（ComputeScreenPosの方が安全です）
+                // ComputeScreenPos は float4 を返します
                 float4 scrPos = ComputeScreenPos(output.positionCS);
+                // screenUV を float4 として Varyings に渡すか、ここで除算します
                 output.screenUV = scrPos.xy / scrPos.w;
 
                 return output;
@@ -56,15 +57,13 @@ Shader "Hidden/JFAObjectMapWriter"
                 float width = UNITY_ACCESS_INSTANCED_PROP(Props, _OutlineWidth);
                 float priority = UNITY_ACCESS_INSTANCED_PROP(Props, _Priority);
                 
-                // --- パッキング戦略 ---
-                // R, G: 自分のピクセル座標 (JFAの初期化で使用)
-                // B: ID と Priority をパッキング
-                //    Priorityを整数部、IDを小数部に置くと、比較が楽になります
-                //    例: 128.0 (Priority) + (ID / 1000.0)
+                // パッキング
                 float packedID = priority + (id * 0.001);
 
-                // A: 幅（そのまま渡す）
-                return float4(input.screenUV, packedID, width, 1.0);
+                // エラー箇所の修正：
+                // input.screenUV は既に vert で float2 になっているので、
+                // そのまま float4 のコンストラクタに渡します。
+                return float4(input.screenUV.x, input.screenUV.y, packedID, width);
             }
             ENDHLSL
         }
