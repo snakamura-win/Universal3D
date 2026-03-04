@@ -116,6 +116,7 @@ public class JFAOutlineRenderPass : ScriptableRenderPass
         int maxPixels = 64; // アウトラインの最大太さ（フル解像度基準）
         // フル解像度基準でイテレーションを計算（64なら6回だが、余裕を見て+1しても良い）
         int iterations = Mathf.CeilToInt(Mathf.Log(maxPixels, 2)); 
+        //Debug.Log($"JfaJumpPath maxPixels:{maxPixels} iterations:{iterations}");
 
         TextureHandle currentSrc = seedMap;
         TextureHandle currentDst = jfaB;

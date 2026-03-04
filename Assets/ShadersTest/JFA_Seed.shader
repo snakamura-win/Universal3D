@@ -45,6 +45,7 @@ Shader "Hidden/JFA_Outline_Fast_Shielded"
             #pragma vertex Vert
             #pragma fragment Frag_Seed
 
+            // JFA_Outline_Fast_Shielded.shader の Pass 0: Frag_Seed 抜粋
             float4 Frag_Seed(Varyings input) : SV_Target {
                 float2 uv = input.texcoord;
                 float2 fullTexSize = _ObjectMap_TexelSize.xy;
@@ -164,7 +165,7 @@ Shader "Hidden/JFA_Outline_Fast_Shielded"
                 float fatWidth = jfaData.w + 1.5; 
                 if (dist > fatWidth) discard;
 
-                // --- 【軽量化】盾のロジック：25点スキャンから 5点スキャンへ ---
+                // --- 【軽量化】盾のロジック：
                 float4 selfObj = SAMPLE_TEXTURE2D(_ObjectMap, sampler_PointClamp, uv);
                 if (selfObj.b > 0)
                 {
