@@ -1,0 +1,62 @@
+using UnityEngine;
+
+public class HPBarUI : MonoBehaviour
+{
+    [Header("UI Components")]
+    [SerializeField] private RectTransform fillImageRect;
+
+    private Transform _target;
+    private Vector3 _offset;
+    private Camera _worldCamera;
+
+    private Camera _uiCamera;
+    private RectTransform _myRect;
+
+    public void Initialize(Transform target, Vector3 offset, Camera mainCam, Camera uiCamera)
+    {
+        _target = target;
+        _offset = offset;
+        _worldCamera = mainCam;
+        _uiCamera = uiCamera;
+        _myRect = GetComponent<RectTransform>();
+    }
+
+    public void UpdatePosition()
+    {
+        if (_target == null) return;
+
+        // 3D空間の座標をスクリーン座標に変換
+        Vector3 screenPos = _worldCamera.WorldToScreenPoint(_target.position + _offset);
+
+        // Zチェック（カメラの後ろにいる場合は非表示に）
+        if (screenPos.z < 0)
+        {
+            if (gameObject.activeSelf) gameObject.SetActive(false);
+            return;
+        }
+        if (!gameObject.activeSelf) gameObject.SetActive(true);
+
+        // 2. 【重要】スクリーン座標(x,y)を、Canvas内のローカル座標に変換する
+        // これにより、解像度やCanvasScalerのスケールを自動で打ち消します
+        RectTransform canvasRect = _myRect.parent as RectTransform; // 親がCanvasの前提
+        RectTransformUtility.ScreenPointToLocalPointInRectangle(
+            canvasRect, 
+            screenPos, 
+            _uiCamera, // UIカメラ（Overlay）を指定
+            out Vector2 localPos
+        );
+        // UIの座標を更新（Z値にカメラからの距離をそのまま入れる）
+        // これにより、さっき作ったシェーダーがZソートを正しく行う
+        transform.localPosition = new Vector3(localPos.x, localPos.y, screenPos.z);
+        Debug.Log($"HPBarUI screenPos:{screenPos} localPos:{localPos}");
+    }
+
+    public void SetHP(float current, float max)
+    {
+        float ratio = Mathf.Clamp01(current / max);
+        // Pivotを左(0)にしているので、Scaleを変えるだけで左端固定で縮む！
+        fillImageRect.localScale = new Vector3(ratio, 1f, 1f);
+    }
+
+    public float GetHPRate() => fillImageRect.localScale.x;
+}

@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.AI;
@@ -28,6 +27,7 @@ public class MinionBehaviour : MonoBehaviour
     public MinionUnitData GetUnitCopy() => _parent.WaveData.GetUnitCopy(_index);
 
     private Vector3 _smoothVelocity;
+    private Vector3 _lastPosition;
 
     // サーバーサイドAI用変数
     private Vector3 _targetPos;
@@ -45,6 +45,10 @@ public class MinionBehaviour : MonoBehaviour
     private Vector3 _attackDestination;
     private float _attackTimer;
     private const float AttackInterval = 1.0f;
+    private const float RotationSpeed = 10f;
+
+    // HPバー.
+    private HPBarUI _hpUi;
 
     public void SetUp(NetworkMinionWave parent, int index)
     {
@@ -55,7 +59,15 @@ public class MinionBehaviour : MonoBehaviour
 
         // 生成時に初期位置をセット.
         transform.position = GetUnitCopy().Position;
+        _lastPosition = transform.position;
         Debug.Log($"MinionBehaviour SetUp index:{_index} pos:{transform.position}");
+
+        // HPバーと連結.
+        var hpBarMananger = HPBarManager.Instance;
+        if( hpBarMananger != null )
+        {
+            _hpUi = hpBarMananger.GetHPBar(transform, new Vector3(0,1,0));
+        }
     }
     
     public bool HasReachedDestination { get; private set; }
@@ -226,8 +238,11 @@ public class MinionBehaviour : MonoBehaviour
 
         var data = GetUnitCopy();
         if (data.IsDead) { 
-            var renderer = GetComponentInChildren<Renderer>();
-            if (renderer != null) renderer.enabled = false;
+            var rendereres = GetComponentsInChildren<Renderer>();
+            foreach (var renderer in rendereres)
+            {
+                renderer.enabled = false;
+            }
             
             /* 死亡演出 */
             return;
@@ -245,7 +260,39 @@ public class MinionBehaviour : MonoBehaviour
             );
         }
 
+        // 進行方向に向く処理 (ローカルでの見た目制御)
+        // 攻撃中はサーバー側でLookAtが実行されるため、移動中のみこちらで制御します。
+        if (data.State == MinionState.Moving || data.State == MinionState.MovingAttackPosition)
+        {
+            Vector3 movementDirection = transform.position - _lastPosition;
+            movementDirection.y = 0f;
+
+            // 十分な移動量がある場合のみ向きを変えることで、ターゲット付近での不自然な反転を防ぎます。
+            if (movementDirection.sqrMagnitude > 0.0001f)
+            {
+                Quaternion targetRotation = Quaternion.LookRotation(movementDirection);
+                // Slerpを使用して滑らかに回転させます。
+                transform.rotation = Quaternion.Slerp(transform.rotation, targetRotation, Time.deltaTime * RotationSpeed);
+            }
+        }
+
+        // 次のフレームのために現在位置を保存します。
+        _lastPosition = transform.position;
+
         // 共通演出: 移動アニメーションなど
         // animator.SetInteger("State", data.State);
+    }
+
+    public void OnDestroy()
+    {
+        if ( _hpUi != null )
+        {
+            var hpBarMananger = HPBarManager.Instance;
+            if( hpBarMananger != null )
+            {
+                hpBarMananger.ReleaseBar(_hpUi);
+            }
+            _hpUi = null;
+        }        
     }
 }

@@ -25,6 +25,7 @@ public struct MinionWaveInitialData : INetworkSerializable
     }
 }
 
+// 1部隊のミニオンを一つの塊として同期させる.
 public struct MinionWaveData : INetworkSerializable
 {
     // Fixed fields for max 6 minions to avoid dynamic array serialization issues
