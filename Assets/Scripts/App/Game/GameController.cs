@@ -31,6 +31,15 @@ public class GameController : MonoSingleton<GameController>
     public MinionWaveController MinionWaveController => _waveController;
 
     private Dictionary<ulong, NetworkPlayer> _players = new ();
+    private Dictionary<GameConfig.Team, List<NetworkPlayer>> _playerTeams = new ();
+    public IReadOnlyList<NetworkPlayer> GetPlayers(GameConfig.Team team) 
+    {
+        if (_playerTeams.TryGetValue(team, out var list)) return list;
+        return System.Array.Empty<NetworkPlayer>();
+    }
+
+    public IReadOnlyList<NetworkPlayer> GetAllyTeamWaves(GameConfig.Team team) => _playerTeams[team];
+    public IReadOnlyList<NetworkPlayer> GetEnemyTeamMinionWaves(GameConfig.Team team) => _playerTeams[GameConfig.Utils.GetEnemyTeam(team)];
 
     protected override void Awake()
     {
@@ -40,15 +49,24 @@ public class GameController : MonoSingleton<GameController>
 
     public void RegisterAndInitialPlayer(NetworkPlayer player)
     {
-        var isAdd = _players.TryAdd( player.OwnerClientId, player);
+        _players.TryAdd( player.OwnerClientId, player);
 
+        if(_playerTeams.TryGetValue(player.Team, out var list))
+        {
+            if (list.Contains(player)) return;
+            list.Add(player);
+        }
+        else
+        {
+            _playerTeams.Add(player.Team, new List<NetworkPlayer>());
+            _playerTeams[player.Team].Add(player);
+        }
+
+        // PlayerPrefabのSetup.
         var visuals = player.PlayerVisuals;
-
-        // 本実装ではセットすべきPrefabはclientIdに紐づいて事前に登録されている.
-        // いまは仮でシーンに指したprefabを利用.
         if ( _playerPrefabs.Count == 2 )
         {
-            var prefabId = (int)(player.OwnerClientId) % 2;
+            var prefabId = player.Team - GameConfig.Team.Team_A;
             var prefab = _playerPrefabs[prefabId];
 
             visuals.SetUp(prefab);  
@@ -62,13 +80,10 @@ public class GameController : MonoSingleton<GameController>
 
     public Transform GetSpawnTransform( GameConfig.Team team )
     {
-        if( team == GameConfig.Team.Team_A )
+        var spawnId = team - GameConfig.Team.Team_A;
+        if( spawnId < _spawnPoint.Count)
         {
-            return _spawnPoint[0];
-        }
-        else if (team == GameConfig.Team.Team_B)
-        {
-            return _spawnPoint[1];
+            return _spawnPoint[spawnId];
         }
 
         return transform;

@@ -10,12 +10,12 @@ using UnityEngine.InputSystem;
 
 public struct PlyaerInitialData : INetworkSerializable, IEquatable<PlyaerInitialData>
 {
-    private int _teamId;
+    private byte _teamId;
     public GameConfig.Team Team => (GameConfig.Team)_teamId;
 
     public PlyaerInitialData(GameConfig.Team team)
     {
-        _teamId = (int)team;
+        _teamId = (byte)team;
     }
 
     public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
@@ -26,6 +26,12 @@ public struct PlyaerInitialData : INetworkSerializable, IEquatable<PlyaerInitial
     public bool Equals(PlyaerInitialData other)
     {
         return _teamId == other._teamId;
+    }
+
+    public bool InValid()
+    {
+        // Teamだけのチェックで簡易チェック.
+        return (Team==GameConfig.Team.Team_InValid);
     }
 }
 
@@ -68,7 +74,7 @@ public class NetworkPlayer : NetworkBehaviour
 
     private readonly CompositeDisposable _disposables = new();
 
-    private readonly NetworkVariable<MinionWaveInitialData> _initialData = new(writePerm: NetworkVariableWritePermission.Server);
+    private readonly NetworkVariable<PlyaerInitialData> _initialData = new(writePerm: NetworkVariableWritePermission.Server);
     private readonly NetworkVariable<CharacterState> _networkState = new(writePerm: NetworkVariableWritePermission.Server);
     private readonly SerializableReactiveProperty<CharacterState> _stateRP = new ();
     public ReadOnlyReactiveProperty<CharacterState> OnStateChanged => _stateRP;
@@ -114,11 +120,22 @@ public class NetworkPlayer : NetworkBehaviour
     public void SetUpServer(GameConfig.Team team)
     {
         // 初期化専用のNetworkVariableの初期化(ここでのみ値を変更します)
-        
+        _initialData.Value = new PlyaerInitialData(team);
     }
 
     public override void OnNetworkSpawn()
     {
+        // Spawn時にすでにNetworkVariableがセットせれているかをチェック.
+        if ( _initialData.Value.InValid())
+        {
+            // まだセットされていないようであれば購読する.
+            _initialData.OnValueChanged += OnInitialDataChanged;
+        }
+        else
+        {
+            InitializeClient();
+        }
+
         _stateRP.Value = _networkState.Value;
         _networkState.OnValueChanged += (prev, next) =>
         {
@@ -152,12 +169,6 @@ public class NetworkPlayer : NetworkBehaviour
         _currentTargetPos = transform.position;
         _team = _initialData.Value.Team;
         _stateRP.Value = _networkState.Value;
-        
-        var gameController = GameController.Instance;
-        if ( gameController != null )
-        {
-            gameController.RegisterAndInitialPlayer(this);
-        }
     }
 
     public override void OnNetworkDespawn()
@@ -171,6 +182,31 @@ public class NetworkPlayer : NetworkBehaviour
         {
             gameController.UnRegisterPlayer(this);
         }
+    }
+
+    private void OnInitialDataChanged<T>( T oldData, T newData)
+    {
+        if( !_initialData.Value.InValid())
+        {
+            InitializeClient();
+
+            // 初期購読がおわったので監視をはずす.
+            _initialData.OnValueChanged -= OnInitialDataChanged;
+        }
+    }
+
+    public void InitializeClient()
+    {
+        if (_team != GameConfig.Team.Team_InValid )
+        {
+            // すでに初期データがセットされていたらなにもしない.
+            return;
+        }
+
+        _team = _initialData.Value.Team;
+       
+        var gameController = GameController.Instance;
+        gameController?.RegisterAndInitialPlayer(this);
     }
 
     private void Update()

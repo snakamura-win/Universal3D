@@ -17,4 +17,19 @@ public static class GameConfig
         Lane_Middle,
         Lane_Bottom,
     }
+
+    public static class Utils
+    {
+        public static GameConfig.Team GetEnemyTeam(GameConfig.Team team)
+        {
+            if (team == GameConfig.Team.Team_A )
+            {
+                return GameConfig.Team.Team_B;
+            }
+            else
+            {
+                return GameConfig.Team.Team_A;
+            }
+        }
+    }
 }

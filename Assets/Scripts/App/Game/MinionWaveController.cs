@@ -28,17 +28,6 @@ public class MinionWaveController : MonoBehaviour
 
     private float _timer = 20f;
     private float MinionWaveInterval = 30f;
-    private GameConfig.Team GetEnemyTeam(GameConfig.Team team)
-    {
-        if (team == GameConfig.Team.Team_A )
-        {
-            return GameConfig.Team.Team_B;
-        }
-        else
-        {
-            return GameConfig.Team.Team_A;
-        }
-    }
 
     private Dictionary<ulong, NetworkMinionWave> _minionWaves = new ();
     private Dictionary<GameConfig.Team, List<NetworkMinionWave>> _minionTeams = new ();
@@ -48,7 +37,7 @@ public class MinionWaveController : MonoBehaviour
         return System.Array.Empty<NetworkMinionWave>();
     }
     public IReadOnlyList<NetworkMinionWave> GetAllyTeamWaves(GameConfig.Team team) => _minionTeams[team];
-    public IReadOnlyList<NetworkMinionWave> GetEnemyTeamMinionWaves(GameConfig.Team team) => _minionTeams[GetEnemyTeam(team)];
+    public IReadOnlyList<NetworkMinionWave> GetEnemyTeamMinionWaves(GameConfig.Team team) => _minionTeams[GameConfig.Utils.GetEnemyTeam(team)];
 
     public void RegisterAndInitialMinionWave(NetworkMinionWave minionWave)
     {
