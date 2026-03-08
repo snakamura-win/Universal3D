@@ -17,16 +17,16 @@ public enum MinionState
 
 public struct MinionWaveInitialData : INetworkSerializable, IEquatable<MinionWaveInitialData>
 {
-    private int TeamId;
+    private byte TeamId;
     public GameConfig.Team Team => (GameConfig.Team)TeamId;
 
-    public int LaneId;
+    public byte LaneId;
     public GameConfig.Lane Lane => (GameConfig.Lane)LaneId;
 
     public MinionWaveInitialData( GameConfig.Team Team, GameConfig.Lane Lane)
     {
-        TeamId = (int)Team;
-        LaneId = (int)Lane;
+        TeamId = (byte)Team;
+        LaneId = (byte)Lane;
     }
 
     public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
@@ -183,9 +183,8 @@ public class NetworkMinionWave : NetworkBehaviour
             spawnPos.y = startPos.y;
 
             Debug.Log($"minion[{i}]:spawnPos team:{Team} lane:{Lane}");
-            waveData.SetUnit(i, new MinionUnitData { Position = spawnPos, Hp = 100, State = MinionState.Idle});
+            waveData.SetUnit(i, new MinionUnitData(spawnPos, 100, MinionState.Idle));
         }
-
          _netWaveData.Value = waveData;
     }
 

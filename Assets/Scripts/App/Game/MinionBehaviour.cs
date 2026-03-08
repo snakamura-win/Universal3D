@@ -8,20 +8,37 @@ public struct MinionUnitData : INetworkSerializable, IEquatable<MinionUnitData>
 {
     public Vector3 Position;
     public int Hp;
-    public MinionState State;
+
+    private byte _state;
+    public MinionState State
+    {
+        get{
+            return (MinionState)_state;
+        }
+        set{
+            _state = (byte)value;
+        }
+    }
+
+    public MinionUnitData( Vector3 position, int hp, MinionState state)
+    {
+        Position = position;
+        Hp = hp;
+        _state = (byte)state;
+    }
 
     public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
     {
         serializer.SerializeValue(ref Position);
         serializer.SerializeValue(ref Hp);
-        serializer.SerializeValue(ref State);
+        serializer.SerializeValue(ref _state);
     }
 
     public bool Equals(MinionUnitData other)
     {
         return Position == other.Position &&
                Hp == other.Hp &&
-               State == other.State;
+               _state == other._state;
     }
 
     public bool IsDead => State == MinionState.Dead;
