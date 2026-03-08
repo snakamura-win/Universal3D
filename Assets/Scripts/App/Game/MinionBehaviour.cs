@@ -9,6 +9,7 @@ public struct MinionUnitData : INetworkSerializable, IEquatable<MinionUnitData>
 {
     public Vector3 Position;
     public int Hp;
+    public NetworkTargetData TargetData;
 
     private byte _state;
     public MinionState State
@@ -26,6 +27,7 @@ public struct MinionUnitData : INetworkSerializable, IEquatable<MinionUnitData>
         Position = position;
         Hp = hp;
         _state = (byte)state;
+        TargetData = default;
     }
 
     public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
@@ -33,13 +35,15 @@ public struct MinionUnitData : INetworkSerializable, IEquatable<MinionUnitData>
         serializer.SerializeValue(ref Position);
         serializer.SerializeValue(ref Hp);
         serializer.SerializeValue(ref _state);
+        serializer.SerializeValue(ref TargetData);
     }
 
     public bool Equals(MinionUnitData other)
     {
         return Position == other.Position &&
                Hp == other.Hp &&
-               _state == other._state;
+               _state == other._state &&
+               TargetData.Equals(other.TargetData);
     }
 
     public bool IsDead => State == MinionState.Dead;
@@ -76,11 +80,11 @@ public class MinionBehaviour : MonoBehaviour, ITarget
     private ITarget _currentAttackTarget;
     private Vector3 _attackDestination;
     private float _attackTimer;
-    private const float AttackInterval = 1.0f;
+    private const float AttackInterval = 2.0f;
     private const float RotationSpeed = 10f;
 
     // HPバー.
-    private HPBarUI _hpUi;
+    private HPBarHandle _hpUi;
 
     public void SetUp(NetworkMinionWave parent, int index)
     {
@@ -96,7 +100,14 @@ public class MinionBehaviour : MonoBehaviour, ITarget
         var hpBarMananger = HPBarManager.Instance;
         if( hpBarMananger != null )
         {
-            _hpUi = hpBarMananger.GetHPBar(transform, new Vector3(0f,1.5f,0f));
+            _hpUi = hpBarMananger.RegisterHPBar(transform, new Vector3(0f,1.5f,0f));
+            var hp = GetUnitCopy().Hp;
+            if ( hp < 100)
+            {
+                Debug.Log($"Unit Hp Initial Error Hp:{hp}");
+                _hpUi.SetHP((float)hp, 100f);
+            }
+
         }
 
         // 初期スナップショットを追加
@@ -118,7 +129,7 @@ public class MinionBehaviour : MonoBehaviour, ITarget
                 _hpUi.SetHP((float)newData.Hp, 100f);
                 if ( newData.Hp <= 0 || newData.IsDead )
                 {
-                    HPBarManager.Instance?.ReleaseBar(_hpUi);
+                    HPBarManager.Instance?.UnregisterHPBar(_hpUi);
                     _hpUi = null;
                 }
             }
@@ -175,6 +186,11 @@ public class MinionBehaviour : MonoBehaviour, ITarget
         }
     }
 
+    public NetworkTargetData GetTargetData()
+    {
+        return new NetworkTargetData { NetworkObjectId = _parent.NetworkObjectId, TargetIndex = _index };
+    }
+
     // Wave側からリーダーの移動先を指定する
     public void SetLeaderMoveTarget(Vector3 target, bool isFinished)
     {
@@ -206,7 +222,7 @@ public class MinionBehaviour : MonoBehaviour, ITarget
             {
                 // 【攻撃状態】
                 data.State = MinionState.Attacking;
-                transform.LookAt(waveTarget.transform); // 敵の方向を向く
+                data.TargetData = waveTarget.GetTargetData(); // ターゲット情報をセット
 
                 _attackTimer += Time.deltaTime;
                 if (_attackTimer >= AttackInterval)
@@ -221,6 +237,7 @@ public class MinionBehaviour : MonoBehaviour, ITarget
                 // 【攻撃位置へ移動状態】
                 data.State = MinionState.MovingAttackPosition;
                 _attackTimer = 0f; // 移動中は攻撃タイマーリセット
+                data.TargetData = default; // 移動中はターゲットへの回転は行わない（進行方向優先）
 
                 // ターゲットが変わったか、パスがない場合は再計算
                 if (_currentAttackTarget != waveTarget || _attackPath.status != NavMeshPathStatus.PathComplete || _attackPath.corners.Length == 0)
@@ -252,6 +269,7 @@ public class MinionBehaviour : MonoBehaviour, ITarget
             _currentAttackTarget = null;
             if(_attackPath != null) _attackPath.ClearCorners();
             data.State = MinionState.Idle;
+            data.TargetData = default;
         }
 
         if (HasReachedDestination)
@@ -339,18 +357,57 @@ public class MinionBehaviour : MonoBehaviour, ITarget
         }
 
         // 進行方向に向く処理 (ローカルでの見た目制御)
-        // 攻撃中はサーバー側でLookAtが実行されるため、移動中のみこちらで制御します。
         if (data.State == MinionState.Moving || data.State == MinionState.MovingAttackPosition)
         {
             Vector3 movementDirection = transform.position - _lastPosition;
             movementDirection.y = 0f;
 
             // 十分な移動量がある場合のみ向きを変えることで、ターゲット付近での不自然な反転を防ぎます。
-            if (movementDirection.sqrMagnitude > 0.0001f)
+            if (movementDirection.sqrMagnitude > 0.00001f)
             {
                 Quaternion targetRotation = Quaternion.LookRotation(movementDirection);
                 // Slerpを使用して滑らかに回転させます。
                 transform.rotation = Quaternion.Slerp(transform.rotation, targetRotation, Time.deltaTime * RotationSpeed);
+            }
+        }
+        else if (data.State == MinionState.Attacking)
+        {
+            // 攻撃中はターゲットの方向を向く
+            var targetData = data.TargetData;
+            if (targetData.NetworkObjectId != 0)
+            {
+                Vector3? targetPos = null;
+
+                // ターゲットの解決
+                if (NetworkManager.Singleton.SpawnManager.SpawnedObjects.TryGetValue(targetData.NetworkObjectId, out var netObj))
+                {
+                    if (targetData.TargetIndex == -1)
+                    {
+                        // Player
+                        targetPos = netObj.transform.position;
+                    }
+                    else
+                    {
+                        // Minion
+                        var wave = netObj.GetComponent<NetworkMinionWave>();
+                        if (wave != null)
+                        {
+                            var unit = wave.WaveData.GetUnitCopy(targetData.TargetIndex);
+                            if (!unit.IsDead) targetPos = unit.Position;
+                        }
+                    }
+                }
+
+                if (targetPos.HasValue)
+                {
+                    Vector3 dir = targetPos.Value - transform.position;
+                    dir.y = 0f;
+                    if (dir.sqrMagnitude > 0.001f)
+                    {
+                        Quaternion targetRotation = Quaternion.LookRotation(dir);
+                        transform.rotation = Quaternion.Slerp(transform.rotation, targetRotation, Time.deltaTime * RotationSpeed);
+                    }
+                }
             }
         }
 
@@ -404,10 +461,7 @@ public class MinionBehaviour : MonoBehaviour, ITarget
         if ( _hpUi != null )
         {
             var hpBarMananger = HPBarManager.Instance;
-            if( hpBarMananger != null )
-            {
-                hpBarMananger.ReleaseBar(_hpUi);
-            }
+            hpBarMananger?.UnregisterHPBar(_hpUi);
             _hpUi = null;
         }        
     }

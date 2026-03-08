@@ -127,6 +127,11 @@ public class NetworkPlayer : NetworkBehaviour, ITarget
         }
     }
 
+    public NetworkTargetData GetTargetData()
+    {
+        return new NetworkTargetData { NetworkObjectId = NetworkObjectId, TargetIndex = -1 };
+    }
+
     private void Awake()
     {
         _inputActions = new PlayerInputActions();

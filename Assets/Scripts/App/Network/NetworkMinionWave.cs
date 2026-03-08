@@ -99,7 +99,7 @@ public class NetworkMinionWave : NetworkBehaviour
 {
     public const int MaxMinions = 3;
 
-    public const float SearchRange = 15f; // 敵を見つける範囲
+    public const float SearchRange = 5f; // 敵を見つける範囲
     public const float AttackRange = 3f;  // この範囲内に入ったら攻撃を開始する距離
 
     [SerializeField] private GameObject _minionPrefab;

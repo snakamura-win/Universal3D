@@ -20,7 +20,7 @@ public class HPBarUI : MonoBehaviour
         _uiCamera = uiCamera;
         _myRect = GetComponent<RectTransform>();
 
-        SetHP(1f,1f);
+        Clear();
     }
 
     public void UpdatePosition()
@@ -60,11 +60,22 @@ public class HPBarUI : MonoBehaviour
     public void SetHP(float current, float max)
     {
         float ratio = Mathf.Clamp01(current / max);
+
+        var old = fillImageRect.localScale.x;
+        if ( old < ratio )
+        {
+            Debug.Log("Hp Bar HP Up");
+        }
+
         // Pivotを左(0)にしているので、Scaleを変えるだけで左端固定で縮む！
         fillImageRect.localScale = new Vector3(ratio, 1f, 1f);
     }
 
+    public void Clear()
+    {
+        // Pivotを左(0)にしているので、Scaleを変えるだけで左端固定で縮む！
+        fillImageRect.localScale = new Vector3(1f, 1f, 1f);
+    }
+
     public float GetHPRate() => fillImageRect.localScale.x;
 }
-
-
