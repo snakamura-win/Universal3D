@@ -103,7 +103,7 @@ public class NetworkMinionWave : NetworkBehaviour
     public const float AttackRange = 3f;  // この範囲内に入ったら攻撃を開始する距離
 
     [SerializeField] private GameObject _minionPrefab;
-    [SerializeField] private float _moveSpeed = 2.0f;
+    [SerializeField] private float _moveSpeed = 1.0f;
 
     [SerializeField]
     private List<MinionBehaviour> _minionBehaviours;
@@ -406,19 +406,23 @@ public class NetworkMinionWave : NetworkBehaviour
             }
         }
 
-        // 2. 敵プレイヤーの検索
-        var enemyPlayers = GameController.Instance.GetEnemyTeamPlayers(Team);
-        if (enemyPlayers != null)
+        // 開発時に一人接続するときは敵プレイヤーいない。
+        if ( NetworkConfig.MatchingHostPlayerMax >= 2 )
         {
-            foreach (var player in enemyPlayers)
+            // 2. 敵プレイヤーの検索
+            var enemyPlayers = GameController.Instance.GetEnemyTeamPlayers(Team);
+            if (enemyPlayers != null)
             {
-                if (player == null || !player.IsSpawned || player.IsDead) continue;
-
-                float sqrDist = Vector3.SqrMagnitude(player.transform.position - center);
-                if (sqrDist < minSqrDist)
+                foreach (var player in enemyPlayers)
                 {
-                    minSqrDist = sqrDist;
-                    nearest = player;
+                    if (player == null || !player.IsSpawned || player.IsDead) continue;
+
+                    float sqrDist = Vector3.SqrMagnitude(player.transform.position - center);
+                    if (sqrDist < minSqrDist)
+                    {
+                        minSqrDist = sqrDist;
+                        nearest = player;
+                    }
                 }
             }
         }

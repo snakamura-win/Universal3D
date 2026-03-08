@@ -112,6 +112,13 @@ public class NetworkPlayer : NetworkBehaviour, ITarget
     private readonly NetworkVariable<int> _hp = new(100, writePerm: NetworkVariableWritePermission.Server);
     public bool IsDead => _hp.Value <= 0;
 
+    // 攻撃・追従用
+    private ITarget _chaseTarget;
+    private Vector3 _lastChaseTargetPos;
+    private float _attackTimer;
+    private const float AttackInterval = 1.0f;
+    private const float AttackRange = 1.0f;
+
     public void SetDamage(int damage)
     {
         if (IsServer)
@@ -247,6 +254,7 @@ public class NetworkPlayer : NetworkBehaviour, ITarget
             if (_serverTickTimer >= ServerTickRate )
             {
                 _serverTickTimer -= ServerTickRate; //　タイマーをリセット.
+                UpdateChaseLogic(); // 追従・攻撃ロジック
                 UpdateServerState();
             }
         }
@@ -342,13 +350,43 @@ public class NetworkPlayer : NetworkBehaviour, ITarget
         {
             double currentServerTime = NetworkManager.ServerTime.Time;
             
-            // サーバーへ通知
-            RequestMoveRpc(hit.point, currentServerTime);
-
-            if (!IsServer)
+            // ターゲット（敵）をクリックしたか判定
+            var layer = hit.collider.gameObject.layer;
+            int playerMask = LayerConstants.Masks.Player;
+            int minionMask = LayerConstants.Masks.Minion;
+            
+            ITarget target = null;
+            if ( ((1 << hit.collider.gameObject.layer) & playerMask) != 0 )
             {
-                // クライアントも予測移動のためにキューに積む
-                EnqueueMove(hit.point, currentServerTime + inputDelay);
+                //Debug.LogError($"Target Clicked Player:{hit.collider.gameObject}");
+                // Colliderの一つ上の階層にITargetをもっている。
+                var parent = hit.collider.transform.parent;
+                target = parent.GetComponentInParent<ITarget>();
+            }
+            else if (((1 << hit.collider.gameObject.layer) & minionMask) != 0 )
+            {
+                //Debug.LogError($"Target Clicked Minion:{hit.collider.gameObject}");
+                // Colliderの二つ上の階層にITargetをもっている。
+                var parent = hit.collider.transform.parent.parent;
+                target = parent.GetComponentInParent<ITarget>();
+            }
+
+            if (target != null && target.transform != transform)
+            {
+                Debug.Log($"Target Clicked target:{target}");
+                // 攻撃・追従リクエスト
+                RequestAttackRpc(target.GetTargetData(), currentServerTime);
+            }
+            else
+            {
+                // 通常移動リクエスト
+                RequestMoveRpc(hit.point, currentServerTime);
+
+                if (!IsServer)
+                {
+                    // クライアントも予測移動のためにキューに積む
+                    EnqueueMove(hit.point, currentServerTime + inputDelay);
+                }
             }
         }
 
@@ -363,12 +401,15 @@ public class NetworkPlayer : NetworkBehaviour, ITarget
     private void RequestMoveRpc(Vector3 destination, double clientInputTime)
     {
         // クライアントがRPCを叩いてから届くまでの時間.
-        Debug.LogWarning($"RequestMoveRpc diff:{NetworkManager.ServerTime.Time-clientInputTime}");
+        //Debug.LogWarning($"RequestMoveRpc diff:{NetworkManager.ServerTime.Time-clientInputTime}");
 
         double targetStartTime = clientInputTime + inputDelay;
        
         // サーバー側でもキューに積む
         EnqueueMove(destination, targetStartTime);
+
+        // 通常移動がリクエストされたら、攻撃ターゲットは解除（キャンセル）
+        _chaseTarget = null;
 
         // クライアントから来たRPCを他のクライアントに流す.
         RequestMoveSendClinetRpc(destination, clientInputTime);
@@ -394,6 +435,104 @@ public class NetworkPlayer : NetworkBehaviour, ITarget
             Destination = destination, 
             ScheduledStartTime = startTime 
         });
+    }
+
+    // 攻撃・追従リクエスト (Client -> Server)
+    [Rpc(SendTo.Server)]
+    private void RequestAttackRpc(NetworkTargetData targetData, double clientInputTime)
+    {
+        // ターゲットを解決してセット
+        _chaseTarget = ResolveTarget(targetData);
+        
+        // 移動キューをクリアして現在の移動をキャンセル
+        _inputQueue.Clear();
+        _pathCorners.Clear();
+        _currentTargetPos = transform.position;
+
+        // 初回の経路計算
+        if (_chaseTarget != null)
+        {
+            UpdateChasePath();
+        }
+    }
+
+    // サーバー: 追従と攻撃のメインロジック
+    private void UpdateChaseLogic()
+    {
+        if (_chaseTarget == null || _chaseTarget.IsDead)
+        {
+            _chaseTarget = null;
+            return;
+        }
+
+        float dist = Vector3.Distance(transform.position, _chaseTarget.transform.position);
+
+        if (dist <= AttackRange)
+        {
+            Debug.Log($"Player Chasing Attack target:{_chaseTarget} _attackTimer:{_attackTimer}");
+            // 【攻撃範囲内】
+            // 移動中なら停止
+            if (_pathCorners.Count > 0 || IsActuallyMoving())
+            {
+                Debug.Log($"Player Chasing Attack PathClear target:{_chaseTarget}");
+                _pathCorners.Clear();
+                _currentTargetPos = transform.position;
+            }
+
+            // ターゲットの方を向く
+            Vector3 dir = _chaseTarget.transform.position - transform.position;
+            dir.y = 0;
+            if (dir.sqrMagnitude > 0.001f)
+            {
+                transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(dir), Time.deltaTime * rotationSpeed);
+            }
+
+            // 攻撃実行
+            _attackTimer += Time.unscaledDeltaTime;
+            if (_attackTimer >= AttackInterval)
+            {
+                _attackTimer = 0f;
+                int damage = UnityEngine.Random.Range(50, 100);
+                _chaseTarget.SetDamage(damage);
+                Debug.Log($"Player Attack target:{_chaseTarget} damage:{damage}");
+                // ここで攻撃モーション再生のRPCなどを呼ぶ
+            }
+        }
+        else
+        {
+            Debug.Log($"Player Chasing target:{_chaseTarget}");
+
+            // 【追従中】
+            // 追従中も攻撃間隔は更新しつづける。（次回範囲にはいったら即攻撃できるように）
+            _attackTimer += Time.unscaledDeltaTime;
+
+            // ターゲットが一定以上動いたら経路再計算
+            if (Vector3.Distance(_chaseTarget.transform.position, _lastChaseTargetPos) > 1.0f)
+            {
+                UpdateChasePath();
+            }
+        }
+    }
+
+    private void UpdateChasePath()
+    {
+        _lastChaseTargetPos = _chaseTarget.transform.position;
+        // ターゲット位置へ移動開始（サーバー側で経路セット＆クライアントへ補正通知）
+        if (CalculateAndSetPath(_lastChaseTargetPos))
+        {
+            PathCorrectionRpc(transform.position, _lastChaseTargetPos, NetworkManager.ServerTime.Time);
+        }
+    }
+
+    private ITarget ResolveTarget(NetworkTargetData data)
+    {
+        if (NetworkManager.Singleton.SpawnManager.SpawnedObjects.TryGetValue(data.NetworkObjectId, out var netObj))
+        {
+            if (data.TargetIndex == -1) return netObj.GetComponent<ITarget>();
+            var wave = netObj.GetComponent<NetworkMinionWave>();
+            if (wave != null) return wave.GetMinionBehaviour(data.TargetIndex);
+        }
+        return null;
     }
 
     // 経路補正 (Server -> 全クライアントへ)
