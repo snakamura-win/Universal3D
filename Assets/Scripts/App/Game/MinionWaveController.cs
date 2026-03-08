@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
+using UnityEngine.UIElements;
 
 public class MinionWaveController : MonoBehaviour
 {
@@ -8,18 +9,18 @@ public class MinionWaveController : MonoBehaviour
     private IReadOnlyList<Transform> MiddleLane => GameController.Instance.MiddleLane;
     private IReadOnlyList<Transform> BottomLane => GameController.Instance.BottomLane;
 
-    public IReadOnlyList<Transform> GetLane(int taam, int laneId)
+    public IReadOnlyList<Transform> GetLane(GameConfig.Team taam, GameConfig.Lane lane)
     {
         var list = TopLane;
-        switch (laneId)
+        switch (lane)
         {
-            case 0: list = TopLane; break;
-            case 1: list = MiddleLane; break;
-            case 2: list = BottomLane; break;
+            case GameConfig.Lane.Lane_Top: list = TopLane; break;
+            case GameConfig.Lane.Lane_Middle: list = MiddleLane; break;
+            case GameConfig.Lane.Lane_Bottom: list = BottomLane; break;
             default: return null;
         }
 
-        if (taam==1)
+        if (taam==GameConfig.Team.Team_A)
         {
             list = list.Reverse().ToList();
         }
@@ -28,31 +29,41 @@ public class MinionWaveController : MonoBehaviour
 
     private float _timer = 20f;
     private float MinionWaveInterval = 30f;
-    private int GetEnemyTeamId(int teamId) => (teamId + 1) % 2;
+    private GameConfig.Team GetEnemyTeam(GameConfig.Team team)
+    {
+        if (team == GameConfig.Team.Team_A )
+        {
+            return GameConfig.Team.Team_B;
+        }
+        else
+        {
+            return GameConfig.Team.Team_A;
+        }
+    }
 
     private Dictionary<ulong, NetworkMinionWave> _minionWaves = new ();
-    private Dictionary<int, List<NetworkMinionWave>> _minionTeams = new ();
-    public IReadOnlyList<NetworkMinionWave> GetMinionWaves(int teamId) 
+    private Dictionary<GameConfig.Team, List<NetworkMinionWave>> _minionTeams = new ();
+    public IReadOnlyList<NetworkMinionWave> GetMinionWaves(GameConfig.Team team) 
     {
-        if (_minionTeams.TryGetValue(teamId, out var list)) return list;
+        if (_minionTeams.TryGetValue(team, out var list)) return list;
         return System.Array.Empty<NetworkMinionWave>();
     }
-    public IReadOnlyList<NetworkMinionWave> GetAllyTeamWaves(int teamId) => _minionTeams[teamId];
-    public IReadOnlyList<NetworkMinionWave> GetEnemyTeamMinionWaves(int teamId) => _minionTeams[GetEnemyTeamId(teamId)];
+    public IReadOnlyList<NetworkMinionWave> GetAllyTeamWaves(GameConfig.Team team) => _minionTeams[team];
+    public IReadOnlyList<NetworkMinionWave> GetEnemyTeamMinionWaves(GameConfig.Team team) => _minionTeams[GetEnemyTeam(team)];
 
     public void RegisterAndInitialMinionWave(NetworkMinionWave minionWave)
     {
         _minionWaves.TryAdd( minionWave.NetworkObjectId, minionWave);
 
-        if(_minionTeams.TryGetValue(minionWave.TeamId, out var list))
+        if(_minionTeams.TryGetValue(minionWave.Team, out var list))
         {
             if (list.Contains<NetworkMinionWave>(minionWave) ) return;
             list.Add(minionWave);
         }
         else
         {
-            _minionTeams.Add(minionWave.TeamId, new List<NetworkMinionWave>());
-            _minionTeams[minionWave.TeamId].Add(minionWave);
+            _minionTeams.Add(minionWave.Team, new List<NetworkMinionWave>());
+            _minionTeams[minionWave.Team].Add(minionWave);
         }
     }
 
@@ -77,7 +88,9 @@ public class MinionWaveController : MonoBehaviour
             {
                 for(int j = 0; j < 3; ++j ) // lane
                 {
-                    gameController.SpawnMinionWave(i,j);
+                    gameController.SpawnMinionWave(
+                        (GameConfig.Team)(i+GameConfig.Team.Team_A),
+                        (GameConfig.Lane)(j+GameConfig.Lane.Lane_Top));
                 }
             }
             

@@ -83,7 +83,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: eb1613670b074c04a83a61cc9d458fdc, type: 3}
   m_Name: JFAOutlineFeature
   m_EditorClassIdentifier: Assembly-CSharp::JFAOutlineFeature
-  m_Active: 1
+  m_Active: 0
   m_Material: {fileID: 2100000, guid: cbb2946cba5552f4bb20eb2a05e96389, type: 2}
   m_SeedMaterial: {fileID: 2100000, guid: 4dbb1bd037329a34eb7061c822703f30, type: 2}
 --- !u!114 &7833122117494664109

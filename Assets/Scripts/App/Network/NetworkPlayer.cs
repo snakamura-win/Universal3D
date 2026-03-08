@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Cysharp.Threading.Tasks;
@@ -6,6 +7,27 @@ using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.AI;
 using UnityEngine.InputSystem;
+
+public struct PlyaerInitialData : INetworkSerializable, IEquatable<PlyaerInitialData>
+{
+    private int _teamId;
+    public GameConfig.Team Team => (GameConfig.Team)_teamId;
+
+    public PlyaerInitialData(GameConfig.Team team)
+    {
+        _teamId = (int)team;
+    }
+
+    public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
+    {
+        serializer.SerializeValue(ref _teamId);
+    }
+
+    public bool Equals(PlyaerInitialData other)
+    {
+        return _teamId == other._teamId;
+    }
+}
 
 // プレイヤーの同期用構造体.
 public struct CharacterState : INetworkSerializable
@@ -45,6 +67,8 @@ public class NetworkPlayer : NetworkBehaviour
     [SerializeField] private float stopDistance = 0.1f;
 
     private readonly CompositeDisposable _disposables = new();
+
+    private readonly NetworkVariable<MinionWaveInitialData> _initialData = new(writePerm: NetworkVariableWritePermission.Server);
     private readonly NetworkVariable<CharacterState> _networkState = new(writePerm: NetworkVariableWritePermission.Server);
     private readonly SerializableReactiveProperty<CharacterState> _stateRP = new ();
     public ReadOnlyReactiveProperty<CharacterState> OnStateChanged => _stateRP;
@@ -75,6 +99,8 @@ public class NetworkPlayer : NetworkBehaviour
     private const float ServerTickRate = 1f / 20f;
 
     private CharacterState _lastSentState;
+    private GameConfig.Team _team;
+    public GameConfig.Team Team => _team;
 
     private void Awake()
     {
@@ -83,6 +109,13 @@ public class NetworkPlayer : NetworkBehaviour
     }
 
     private double _startClientTime;
+
+    // Serverで生成時に初期化.
+    public void SetUpServer(GameConfig.Team team)
+    {
+        // 初期化専用のNetworkVariableの初期化(ここでのみ値を変更します)
+        
+    }
 
     public override void OnNetworkSpawn()
     {
@@ -117,8 +150,7 @@ public class NetworkPlayer : NetworkBehaviour
         // 初期値の適用
         _lastServerPos = transform.position;
         _currentTargetPos = transform.position;
-
-        // 
+        _team = _initialData.Value.Team;
         _stateRP.Value = _networkState.Value;
         
         var gameController = GameController.Instance;
@@ -175,16 +207,16 @@ public class NetworkPlayer : NetworkBehaviour
             if (IsServer)
             {
                 var diff = NetworkManager.ServerTime.Time - command.ScheduledStartTime;
-                if (diff > 0f)
-                {
-                    // input Delayに間に合わなかった.
-                    Debug.Log($"<color=red>input delay over diff:{diff}</color>");
-                }
-                else
-                {
-                    // input Delayに間に合った.
-                    Debug.Log($"<color=green>input delay fast diff:{-diff}</color>");
-                }
+                // if (diff > 0f)
+                // {
+                //     // input Delayに間に合わなかった.
+                //     Debug.Log($"<color=red>input delay over diff:{diff}</color>");
+                // }
+                // else
+                // {
+                //     // input Delayに間に合った.
+                //     Debug.Log($"<color=green>input delay fast diff:{-diff}</color>");
+                // }
 
                 // サーバーは移動開始時に、その詳細をOwnerへ通知して補正させる
                 if (CalculateAndSetPath(command.Destination))
@@ -195,20 +227,21 @@ public class NetworkPlayer : NetworkBehaviour
             }
             else
             {
-                if (!IsOwner)
-                {
-                    var diff = NetworkManager.ServerTime.Time - command.ScheduledStartTime;
-                    if (diff > 0f)
-                    {
-                        // input Delayに間に合わなかった.
-                        Debug.Log($"<color=red>input delay over diff:{diff}</color>");
-                    }
-                    else
-                    {
-                        // input Delayに間に合った.
-                        Debug.Log($"<color=green>input delay fast diff:{-diff}</color>");
-                    }
-                }
+                // if (!IsOwner)
+                // {
+                //     var diff = NetworkManager.ServerTime.Time - command.ScheduledStartTime;
+                //     if (diff > 0f)
+                //     {
+                //         // input Delayに間に合わなかった.
+                //         Debug.Log($"<color=red>input delay over diff:{diff}</color>");
+                //     }
+                //     else
+                //     {
+                //         // input Delayに間に合った.
+                //         Debug.Log($"<color=green>input delay fast diff:{-diff}</color>");
+                //     }
+                // }
+                
                 // 各クライアントプレイヤーの予測移動開始.
                 _startClientTime = NetworkManager.ServerTime.Time;
                 CalculateAndSetPath(command.Destination);
@@ -265,7 +298,7 @@ public class NetworkPlayer : NetworkBehaviour
         await UniTask.CompletedTask;
     }
 
-    // 通信 (RPC)
+    // クライアントからサーバーへ移動通知 (RPC)
     [Rpc(SendTo.Server)]
     private void RequestMoveRpc(Vector3 destination, double clientInputTime)
     {
@@ -315,7 +348,7 @@ public class NetworkPlayer : NetworkBehaviour
         var diffServer = NetworkManager.ServerTime.Time - startServerTime;
         // サーバーとクライアントで移動始めた時間差.
         var diff = startServerTime - _startClientTime;
-        Debug.Log($"<color=green>PathRpc local:{diffLocal} server:{diffServer} diff:{diff}</color>");
+ //       Debug.Log($"<color=green>PathRpc local:{diffLocal} server:{diffServer} diff:{diff}</color>");
 
         // --- 経路補正ロジック ---
         var distance = (_currentTargetPos - transform.position);
@@ -439,9 +472,6 @@ private void ProcessMovement()
             targetRot, 
             Time.deltaTime * rotationSpeed
         );
-
-        // 追い越しが発生していないかログで確認可能
-        // Debug.Log($"Rotation Updated: CurrY:{currentY:F1} TargetY:{targetY:F1} Dist:{lookDir.magnitude:F3}");
     }
 }
 
@@ -530,21 +560,6 @@ private void ProcessMovement()
         return corners[corners.Count - 1];
     }
 
-    // 経路の総距離を返すヘルパー.
-    private float CalculatePathLength(List<Vector3> corners)
-    {
-        var pathLength = 0f;
-        // パスの各区間を走査
-        for (int i = 0; i < corners.Count - 1; i++)
-        {
-            Vector3 start = corners[i];
-            Vector3 end = corners[i + 1];
-            pathLength += Vector3.Distance(start, end);
-        }
-
-        return pathLength;
-    }
-
     private void UpdateServerState()
     {
         bool moving = IsActuallyMoving();
@@ -563,9 +578,6 @@ private void ProcessMovement()
         var hasTransformChanged = currentState.IsMoving && 
                                   (Vector3.Distance(currentState.Position, _lastSentState.Position) > 0.01f ||
                                    Quaternion.Angle(Quaternion.LookRotation(currentState.Forward), Quaternion.LookRotation(_lastSentState.Forward)) > 1.0f);
-
-        // 移動開始の精度を上げたいので移動キューが積まれている場合も更新する.
-        var hasEnqueue = _inputQueue.Count > 0;
 
         // 状態が変化したか、移動中に大きな変化があった場合のみ送信
         if (hasStateChanged || hasTransformChanged)

@@ -32,6 +32,7 @@ public class NetworkConfig : ScriptableObject
     [SerializeField] private float _connectionHostTimeout = DefaultConnectionHostTimeout;
     [SerializeField] private int _matchingHostPlayerMax = DefaultMatchingHostPlayerMax;
     [SerializeField] private float _shutdownTimeout = DefaultShutdownTimeout;
+    [SerializeField] private bool _useLobbyAndRelay = false;
 
     // 外部からアクセスするための静的プロパティ
     // インスタンスがロードできていればその値を、なければデフォルト値を返す（これで今まで通りの書き方が可能）
@@ -39,6 +40,8 @@ public class NetworkConfig : ScriptableObject
     public static float ConnectionHostTimeout => Instance != null ? Instance._connectionHostTimeout : DefaultConnectionHostTimeout;
     public static int MatchingHostPlayerMax => Instance != null ? Instance._matchingHostPlayerMax : DefaultMatchingHostPlayerMax;
     public static float ShutdownTimeout => Instance != null ? Instance._shutdownTimeout : DefaultShutdownTimeout;
+    public static bool UseLobbyAndRelay => Instance != null ? Instance._useLobbyAndRelay : false;
+
 
     /// <summary>
     /// 設定値を初期値に戻す
@@ -49,6 +52,7 @@ public class NetworkConfig : ScriptableObject
         _connectionHostTimeout = DefaultConnectionHostTimeout;
         _matchingHostPlayerMax = DefaultMatchingHostPlayerMax;
         _shutdownTimeout = DefaultShutdownTimeout;
+        _useLobbyAndRelay = false;
     }
 }
 

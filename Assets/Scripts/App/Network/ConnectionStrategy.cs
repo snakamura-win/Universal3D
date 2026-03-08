@@ -134,7 +134,8 @@ public class LobbyConnectionStrategy : IConnectionStrategy
             // 検索条件: 空き枠があり、ロックされていないロビー
             var queryOptions = new QueryLobbiesOptions
             {
-                Count = 1,
+                // 幽霊を含めて複数件（例えば10件）取得し、その中から最新を探す
+                Count = 10, 
                 Filters = new List<QueryFilter>
                 {
                     new QueryFilter(QueryFilter.FieldOptions.AvailableSlots, "0", QueryFilter.OpOptions.GT),
@@ -142,19 +143,63 @@ public class LobbyConnectionStrategy : IConnectionStrategy
                 }
             };
 
-            var response = await LobbyService.Instance.QueryLobbiesAsync(queryOptions).AsUniTask().AttachExternalCancellation(ct);
-            var foundLobby = response.Results.FirstOrDefault();
+            var queryResponse = await LobbyService.Instance.QueryLobbiesAsync(queryOptions).AsUniTask().AttachExternalCancellation(ct);
+
+            int i = 0;
+            foreach (var lobby in queryResponse.Results)
+            {
+                Debug.Log($"lobby[{i++}]:{lobby}");
+            }
+
+            // 3. 取得したリストから「CreatedAt」が一番新しいものを探す
+            var foundLobby = queryResponse.Results
+                .Where(l => l.Data != null && l.Data.ContainsKey("CreatedAt"))
+                .OrderByDescending(l => {
+                    // 安全にlongへ変換（変換失敗時は0にする）
+                    return long.TryParse(l.Data["CreatedAt"].Value, out long time) ? time : 0;
+                })
+                .FirstOrDefault();
 
             if (foundLobby != null)
             {
                 Debug.Log($"[LobbyStrategy] Lobby found via Query: {foundLobby.Id}. Joining...");
                 // 見つけたロビーにID指定で参加
-                return await LobbyService.Instance.JoinLobbyByIdAsync(foundLobby.Id).AsUniTask().AttachExternalCancellation(ct);
+                // 2. UniTaskのトラップを仕掛けて実行
+                var lobbyTask = LobbyService.Instance.JoinLobbyByIdAsync(foundLobby.Id).AsUniTask();
+                
+                // タイムアウト（10秒）も同時に監視して、フリーズを防ぐ
+                var lobby = await lobbyTask.AttachExternalCancellation(ct).Timeout(TimeSpan.FromSeconds(10));
+
+                Debug.Log($"[Lobby] Join成功: LobbyName = {lobby.Name}, PlayerCount = {lobby.Players.Count}");
+                return lobby;
             }
+            else if (queryResponse.Results.Count > 0)
+            {
+                Debug.LogWarning("[Lobby] ロビーは見つかりましたが、CreatedAtデータがありません。");
+                // フォールバックとして最初に見つかったものに入る、などの処理
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            Debug.LogWarning("[Lobby] Join処理がキャンセルトークンによって中断されました。");
+            throw;
+        }
+        catch (Unity.Services.Lobbies.LobbyServiceException e)
+        {
+            // ここで詳細なエラーコードを確認
+            Debug.LogError($"[Lobby] LobbyServiceエラー: {e.Reason} (Code: {e.ErrorCode})");
+            // 409 (Conflict) なら「既に入っている」などの理由が判明します
+            return null;
+        }
+        catch (TimeoutException)
+        {
+            Debug.LogError("[Lobby] 10秒経っても応答がありませんでした（タイムアウト）");
+            return null;
         }
         catch (Exception e)
         {
-            Debug.LogWarning($"[LobbyStrategy] Query/Join failed: {e.Message}");
+            Debug.LogError($"[Lobby] 予期せぬ例外: {e.GetType()} - {e.Message}\n{e.StackTrace}");
+            return null;
         }
         return null;
     }
@@ -219,12 +264,21 @@ public class LobbyConnectionStrategy : IConnectionStrategy
         var success = await manager.TryStartHostAsync(ct);
         if (!success) return false;
 
-        // Lobby作成
+        // 現在のUnixタイムスタンプを取得
+        string createdAt = DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString();
+
         var lobbyOptions = new CreateLobbyOptions
         {
             Data = new Dictionary<string, DataObject>
             {
-                { JoinCodeKey, new DataObject(DataObject.VisibilityOptions.Member, joinCode) }
+                { JoinCodeKey, new DataObject(DataObject.VisibilityOptions.Member, joinCode) },
+                
+                // 引数名を指定せず、順番通りに渡します
+                { "CreatedAt", new DataObject(
+                    DataObject.VisibilityOptions.Public, 
+                    createdAt, 
+                    DataObject.IndexOptions.S1) 
+                }
             },
             IsPrivate = false,
         };

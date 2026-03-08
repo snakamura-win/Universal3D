@@ -9,6 +9,5 @@ public class AppConfig
         ErrorDisplay,      // エラー画面表示中（背面操作防止）
         AppInitializing,    // 起動時の初期化
         ManualDebug         // デバッグ機能
-
     }
 }

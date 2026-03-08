@@ -19,36 +19,42 @@ public class HPBarUI : MonoBehaviour
         _worldCamera = mainCam;
         _uiCamera = uiCamera;
         _myRect = GetComponent<RectTransform>();
+
+        SetHP(1f,1f);
     }
 
     public void UpdatePosition()
     {
         if (_target == null) return;
 
+        // 足元（ベース座標）のスクリーン位置を取得
+        Vector3 baseScreenPos = _worldCamera.WorldToScreenPoint(_target.position);
         // 3D空間の座標をスクリーン座標に変換
-        Vector3 screenPos = _worldCamera.WorldToScreenPoint(_target.position + _offset);
+        Vector3 topScreenPos = _worldCamera.WorldToScreenPoint(_target.position + _offset);
 
         // Zチェック（カメラの後ろにいる場合は非表示に）
-        if (screenPos.z < 0)
+        if (baseScreenPos.z < 0)
         {
             if (gameObject.activeSelf) gameObject.SetActive(false);
             return;
         }
         if (!gameObject.activeSelf) gameObject.SetActive(true);
 
-        // 2. 【重要】スクリーン座標(x,y)を、Canvas内のローカル座標に変換する
+        // 足元基準のx-zにTop基準のyでCameraの歪みに補正をかける.
+        Vector3 finalScreenPos = new Vector3(baseScreenPos.x, topScreenPos.y, baseScreenPos.z);
+
+        // 【重要】スクリーン座標(x,y)を、Canvas内のローカル座標に変換する
         // これにより、解像度やCanvasScalerのスケールを自動で打ち消します
         RectTransform canvasRect = _myRect.parent as RectTransform; // 親がCanvasの前提
         RectTransformUtility.ScreenPointToLocalPointInRectangle(
             canvasRect, 
-            screenPos, 
+            finalScreenPos, 
             _uiCamera, // UIカメラ（Overlay）を指定
             out Vector2 localPos
         );
         // UIの座標を更新（Z値にカメラからの距離をそのまま入れる）
         // これにより、さっき作ったシェーダーがZソートを正しく行う
-        transform.localPosition = new Vector3(localPos.x, localPos.y, screenPos.z);
-        Debug.Log($"HPBarUI screenPos:{screenPos} localPos:{localPos}");
+        transform.localPosition = new Vector3(localPos.x, localPos.y, baseScreenPos.z);
     }
 
     public void SetHP(float current, float max)
@@ -60,3 +66,5 @@ public class HPBarUI : MonoBehaviour
 
     public float GetHPRate() => fillImageRect.localScale.x;
 }
+
+

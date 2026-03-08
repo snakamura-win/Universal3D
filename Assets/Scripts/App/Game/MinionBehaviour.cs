@@ -1,9 +1,10 @@
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.AI;
+using System;
 
 [System.Serializable]
-public struct MinionUnitData : INetworkSerializable
+public struct MinionUnitData : INetworkSerializable, IEquatable<MinionUnitData>
 {
     public Vector3 Position;
     public int Hp;
@@ -16,6 +17,14 @@ public struct MinionUnitData : INetworkSerializable
         serializer.SerializeValue(ref Hp);
         serializer.SerializeValue(ref State);
         serializer.SerializeValue(ref IsDead);
+    }
+
+    public bool Equals(MinionUnitData other)
+    {
+        return Position == other.Position &&
+               Hp == other.Hp &&
+               State == other.State &&
+               IsDead == other.IsDead;
     }
 }
 
@@ -60,16 +69,49 @@ public class MinionBehaviour : MonoBehaviour
         // 生成時に初期位置をセット.
         transform.position = GetUnitCopy().Position;
         _lastPosition = transform.position;
-        Debug.Log($"MinionBehaviour SetUp index:{_index} pos:{transform.position}");
 
         // HPバーと連結.
         var hpBarMananger = HPBarManager.Instance;
         if( hpBarMananger != null )
         {
-            _hpUi = hpBarMananger.GetHPBar(transform, new Vector3(0,1,0));
+            _hpUi = hpBarMananger.GetHPBar(transform, new Vector3(0f,1.5f,0f));
         }
     }
     
+    // データの同期通知を受け取る
+    public void OnSynchronizeData(MinionUnitData oldData, MinionUnitData newData)
+    {
+        // HPの変化検知
+        if (oldData.Hp != newData.Hp)
+        {
+            // HPバーの更新など
+            if (_hpUi != null)
+            {
+                _hpUi.SetHP((float)newData.Hp, 100f);
+                if ( newData.Hp <= 0 )
+                {
+                    HPBarManager.Instance?.ReleaseBar(_hpUi);
+                    _hpUi = null;
+                }
+            }
+            
+            // ダメージ演出など
+            if (newData.Hp < oldData.Hp)
+            {
+                // PlayDamageEffect();
+            }
+        }
+
+        // 死亡検知
+        if (!oldData.IsDead && newData.IsDead)
+        {
+            // 死亡時処理（パーティクル再生、SEなど）
+            // PlayDeathEffect();
+        }
+
+        // Stateの変化検知が必要であればここに記述
+    }
+
     public bool HasReachedDestination { get; private set; }
 
     // 役割の設定
@@ -129,7 +171,7 @@ public class MinionBehaviour : MonoBehaviour
                 if (_attackTimer >= AttackInterval)
                 {
                     _attackTimer = 0f;
-                    int damage = Random.Range(10, 51);
+                    int damage = UnityEngine.Random.Range(10, 51);
                     waveTarget.SetDamage(damage);
                 }
             }
@@ -210,8 +252,8 @@ public class MinionBehaviour : MonoBehaviour
         _currentAttackTarget = target;
 
         // ターゲットの周囲に、お互いが重ならないランダムな位置を計算
-        float randomAngle = Random.Range(0, 2 * Mathf.PI);
-        float randomDist = Random.Range(2.5f, 4.0f);
+        float randomAngle = UnityEngine.Random.Range(0, 2 * Mathf.PI);
+        float randomDist = UnityEngine.Random.Range(2.5f, 4.0f);
         Vector3 offset = new Vector3(Mathf.Cos(randomAngle) * randomDist, 0, Mathf.Sin(randomAngle) * randomDist);
         Vector3 desiredPos = target.transform.position + offset;
 

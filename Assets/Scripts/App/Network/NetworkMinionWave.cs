@@ -1,32 +1,54 @@
 using System.Collections.Generic;
 using System.Linq;
+using System;
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.AI;
-
+using UnityEditor;
 public enum MinionState
 {
-    Idle = 0,
+    InValid = 0,
+    Idle,
     Moving,
     MovingAttackPosition,
     Attacking,
     Dead,
 };
 
-public struct MinionWaveInitialData : INetworkSerializable
+public struct MinionWaveInitialData : INetworkSerializable, IEquatable<MinionWaveInitialData>
 {
-    public int TeamId;
+    private int TeamId;
+    public GameConfig.Team Team => (GameConfig.Team)TeamId;
+
     public int LaneId;
+    public GameConfig.Lane Lane => (GameConfig.Lane)LaneId;
+
+    public MinionWaveInitialData( GameConfig.Team Team, GameConfig.Lane Lane)
+    {
+        TeamId = (int)Team;
+        LaneId = (int)Lane;
+    }
 
     public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
     {
         serializer.SerializeValue(ref TeamId);
         serializer.SerializeValue(ref LaneId);
     }
+
+    public bool Equals(MinionWaveInitialData other)
+    {
+        return TeamId == other.TeamId && LaneId == other.LaneId;
+    }
+
+    public bool InValid()
+    {
+        // Teamだけのチェックで簡易チェック.
+        return (Team==GameConfig.Team.Team_InValid);
+    }
 }
 
 // 1部隊のミニオンを一つの塊として同期させる.
-public struct MinionWaveData : INetworkSerializable
+public struct MinionWaveData : INetworkSerializable, IEquatable<MinionWaveData>
 {
     // Fixed fields for max 6 minions to avoid dynamic array serialization issues
     private MinionUnitData Unit0, Unit1, Unit2;
@@ -58,6 +80,18 @@ public struct MinionWaveData : INetworkSerializable
         serializer.SerializeValue(ref Unit1);
         serializer.SerializeValue(ref Unit2);
     }
+
+    public bool Equals(MinionWaveData other)
+    {
+        return Unit0.Equals(other.Unit0) &&
+               Unit1.Equals(other.Unit1) &&
+               Unit2.Equals(other.Unit2);
+    }
+
+    public bool InValid()
+    {
+        return (Unit0.State == MinionState.InValid);
+    }
 }
 
 public class NetworkMinionWave : NetworkBehaviour
@@ -79,10 +113,10 @@ public class NetworkMinionWave : NetworkBehaviour
 
     private IReadOnlyList<Transform> _lanePath;
 
-    private int _teamId;
-    public int TeamId => _teamId;
-    private int _laneId;
-    public int LaneId => _laneId;
+    private GameConfig.Team _team;
+    public GameConfig.Team Team => _team;
+    private GameConfig.Lane _lane;
+    public GameConfig.Lane Lane => _lane;
 
     private MinionBehaviour _leaderMinion;
     
@@ -90,19 +124,30 @@ public class NetworkMinionWave : NetworkBehaviour
     private int _wavePathCornerIndex;
     private int _lanePathIndex;
 
+    // サーバーサイドキャッシュと同期設定
+    private MinionWaveData _serverCacheWaveData;
+    private float _serverSyncTimer;
+    private const float ServerSyncInterval = 0.1f; // 1秒間に10回同期
+    private bool _forceSync; // 即時同期フラグ
+
     // Serverで生成時に初期化.
-    public void SetUpServer(int teamId, int laneId)
+    public void SetUpServer(GameConfig.Team team, GameConfig.Lane lane)
     {
+        Debug.Log($"InitialWaveData team:{team} lane:{lane}");
         var gController = GameController.Instance;
         var MinionWaveController = gController.MinionWaveController;
 
-        _lanePath = MinionWaveController.GetLane(teamId, laneId);
+        _lanePath = MinionWaveController.GetLane(team, lane);
 
         // 初期化専用のNetworkVariableの初期化(ここでのみ値を変更します)
-        _initialData.Value = new MinionWaveInitialData { TeamId = teamId, LaneId = laneId };
+        _initialData.Value = new MinionWaveInitialData(team, lane);
 
+        Debug.Log($"InitialWaveData team:{team} lane:{lane}");
         // waveDataの初期化.
         InitialWaveData();
+
+        // サーバーキャッシュを初期化
+        _serverCacheWaveData = _netWaveData.Value;
 
         // ミニオンのサーバー側初期化.
         for(int i =0; i < MaxMinions; ++i)
@@ -112,9 +157,6 @@ public class NetworkMinionWave : NetworkBehaviour
         
         // 陣形とリーダーの初期化
         RefreshFormation();
-
-        // Hostのクライアンとの初期化はここで.
-        InitializeClient();
     }
 
     private void InitialWaveData()
@@ -140,8 +182,7 @@ public class NetworkMinionWave : NetworkBehaviour
             Vector3 spawnPos = startPos + (rotation * offsets[i]);
             spawnPos.y = startPos.y;
 
-            Debug.Log($"NetworkMinionWave SetUpServer spawnPos[{i}]:{spawnPos}");
-
+            Debug.Log($"minion[{i}]:spawnPos team:{Team} lane:{Lane}");
             waveData.SetUnit(i, new MinionUnitData { Position = spawnPos, Hp = 100, State = MinionState.Idle, IsDead = false});
         }
 
@@ -150,15 +191,22 @@ public class NetworkMinionWave : NetworkBehaviour
 
     public override void OnNetworkSpawn()
     {
-        // 変数更新時のイベントを購読
-        _netWaveData.OnValueChanged += OnWaveDataChanged;
-        Debug.Log($"NetworkMinionWave OnNetworkSpawn waveData:{_netWaveData.Value.GetUnitCopy(0).Position}");
-
-        if ( !IsServer )
+        // Spawn時にすでにNetworkVariableがセットせれているかをチェック.
+        if ( _initialData.Value.InValid() || _netWaveData.Value.InValid())
         {
+            // まだセットされていないようであれば購読する.
+            _initialData.OnValueChanged += OnInitialDataChanged;
+            _netWaveData.OnValueChanged += OnInitialDataChanged;
+        }
+        else
+        {
+            Debug.Log("OnNetworkSpawn.InitializeClient");
+            // すでにセットされていれば初期化処理へ.
             InitializeClient();
         }
 
+        // 変数更新時のイベントを購読
+        _netWaveData.OnValueChanged += OnWaveDataChanged;
     }
 
     public override void OnNetworkDespawn()
@@ -177,8 +225,16 @@ public class NetworkMinionWave : NetworkBehaviour
 
     public void InitializeClient()
     {
-        _teamId = _initialData.Value.TeamId;
-        _laneId = _initialData.Value.LaneId;
+        if (_team != GameConfig.Team.Team_InValid )
+        {
+            // すでに初期データがセットされていたらなにもしない.
+            return;
+        }
+
+        Debug.Log($"InitializeClient");
+
+        _team = _initialData.Value.Team;
+        _lane = _initialData.Value.Lane;
 
         var gController = GameController.Instance;
         if (gController != null && IsServer)
@@ -193,12 +249,40 @@ public class NetworkMinionWave : NetworkBehaviour
             behaviour.SetUp(this,i);
             // ミニオンのvisual生成.
             var go = Instantiate(_minionPrefab, behaviour.transform);
+
+            // 2Pカラーの割当.
+            if(Team == GameConfig.Team.Team_B)
+            {
+                var minionColor = go.GetComponent<MinionColor>();
+                if ( minionColor != null )
+                {
+                    minionColor.ChangeTeam2Color();
+                }
+            }
+        }
+
+        Debug.Log($"InitializeClient team:{Team} lane:{Lane}");
+    }
+
+    private void OnInitialDataChanged<T>( T oldData, T newData)
+    {
+        if( !_initialData.Value.InValid() && !_netWaveData.Value.InValid() )
+        {
+            InitializeClient();
+
+            // 初期購読がおわったので監視をはずす.
+            _initialData.OnValueChanged -= OnInitialDataChanged;
+            _netWaveData.OnValueChanged -= OnWaveDataChanged;
         }
     }
 
     private void OnWaveDataChanged(MinionWaveData oldData, MinionWaveData newData)
     {
-        // パラメータの同期が走ったときによばれる.
+        // 各ミニオンへデータの変化を通知する
+        for (int i = 0; i < MaxMinions; i++)
+        {
+            _minionBehaviours[i].OnSynchronizeData(oldData.GetUnitCopy(i), newData.GetUnitCopy(i));
+        }
     }
 
     private void Update()
@@ -208,7 +292,8 @@ public class NetworkMinionWave : NetworkBehaviour
 
     private void UpdateServerTick()
     {
-        var currentData = _netWaveData.Value;
+        // サーバー側の処理はキャッシュに対して行う
+        var currentData = _serverCacheWaveData;
         
         // リーダーが不在、または死亡している場合は再選出
         if (_leaderMinion == null || currentData.GetUnitCopy(_leaderMinion.Index).IsDead)
@@ -234,7 +319,6 @@ public class NetworkMinionWave : NetworkBehaviour
             _leaderMinion.SetLeaderMoveTarget(leaderTargetPos, !leaderIsMoving);
         }
 
-        bool changed = false;
         bool allFinished = true; // 全員到着フラグ
 
         for (int i = 0; i < MaxMinions; i++)
@@ -255,23 +339,35 @@ public class NetworkMinionWave : NetworkBehaviour
 
             // 3. データ反映
             currentData.SetUnit(i, unitData);
-            changed = true;
         }
 
-        if (changed) _netWaveData.Value = currentData;
+        // 変更をキャッシュに書き戻す
+        _serverCacheWaveData = currentData;
 
         // 全員が目的地に到着（または死亡）していたら部隊を削除
         if (allFinished)
         {
             // Netcodeのルールに基づき、サーバー側でDespawnを実行
             GetComponent<NetworkObject>().Despawn();
+            return; // Despawn後は何もしない
+        }
+
+        // --- 定期的なネットワーク同期 ---
+        _serverSyncTimer += Time.deltaTime;
+        if (_forceSync || _serverSyncTimer >= ServerSyncInterval)
+        {
+            _serverSyncTimer = 0f;
+            _forceSync = false;
+            // NetworkVariableは内部で値の変更をチェックし、変更があった場合のみ送信します。
+            // そのため、ここでの明示的な比較は不要です。
+            _netWaveData.Value = _serverCacheWaveData;
         }
     }
 
     // 索敵ロジック
     private MinionBehaviour FindNearestEnemy(Vector3 center, float range)
     {
-        var enemyWaves = GameController.Instance.MinionWaveController.GetEnemyTeamMinionWaves(TeamId);
+        var enemyWaves = GameController.Instance.MinionWaveController.GetEnemyTeamMinionWaves(Team);
         if (enemyWaves == null) return null;
 
         MinionBehaviour nearest = null;
@@ -305,8 +401,8 @@ public class NetworkMinionWave : NetworkBehaviour
     {
         if (!IsServer) return;
 
-        // 最新のデータを取得して更新する
-        var data = _netWaveData.Value;
+        // キャッシュデータを取得して更新する
+        var data = _serverCacheWaveData;
         var unit = data.GetUnitCopy(index);
         
         if (unit.IsDead) return;
@@ -316,10 +412,12 @@ public class NetworkMinionWave : NetworkBehaviour
         {
             unit.Hp = 0;
             unit.IsDead = true;
+            // 死亡時は即時同期をリクエスト
+            _forceSync = true;
         }
 
         data.SetUnit(index, unit);
-        _netWaveData.Value = data;
+        _serverCacheWaveData = data;
     }
 
     public MinionBehaviour GetMinionBehaviour(int index)

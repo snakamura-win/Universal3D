@@ -221,8 +221,6 @@ public class MatchingHost : MonoBehaviour
 
     public void Stop()
     {
-        Debug.Log($"MachingHostを終了します");
-
         _cancelToken?.Cancel();
         _cancelToken?.Dispose();
         _cancelToken = null;
@@ -235,6 +233,11 @@ public class MatchingHost : MonoBehaviour
         if ( cm != null )
         {
             ConnectionManager.Instance.Shutdown();
+        }
+
+        if ( _stateRP.Value != MatchState.Idle)
+        {
+            Debug.Log($"MachingHostを終了します {_stateRP.Value} to Idle");
         }
        
         _stateRP.Value = MatchState.Idle;

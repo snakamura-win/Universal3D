@@ -1,6 +1,10 @@
 using System.Collections.Generic;
 using UnityEngine;
 
+// CameraのLateUpdateよりも後段で処理を行わないとジッターがでる.
+// CinemachineBrainは200なのでそれよりも後ろに。
+
+[DefaultExecutionOrder(500)]
 public class HPBarManager : MonoSingleton<HPBarManager>
 {
     [SerializeField] private HPBarUI _hpBarPrefab;
@@ -10,6 +14,11 @@ public class HPBarManager : MonoSingleton<HPBarManager>
 
     private List<HPBarUI> _pool = new List<HPBarUI>();
     private List<HPBarUI> _activeBars = new List<HPBarUI>();
+
+    protected override void Awake()
+    {
+        base.Awake();
+    }
 
     // HPバーを借りる
     public HPBarUI GetHPBar(Transform target, Vector3 offset)

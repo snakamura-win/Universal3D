@@ -150,7 +150,14 @@ public class ConnectionManager : NetworkBehaviour, IManager
         var ct = linkedCts.Token;
         
         // 戦略が指定されていない場合はデフォルト（Local）を使用
-        strategy ??= new LocalConnectionStrategy();
+        if ( !NetworkConfig.UseLobbyAndRelay )
+        {
+            strategy = new LocalConnectionStrategy();
+        }
+        else if (strategy == null)
+        {
+            strategy = new LocalConnectionStrategy();
+        }
 
         return await strategy.ConnectAsync(this, ct);
     }
@@ -297,6 +304,10 @@ public class ConnectionManager : NetworkBehaviour, IManager
         Shutdown();
 
         return false;
+    }
+
+    private void OnApplicationQuit()
+    {
     }
 
     public override void OnDestroy()

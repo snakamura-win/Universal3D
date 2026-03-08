@@ -14,5 +14,5 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::NetworkConfig
   _connectionTimeout: 2
   _connectionHostTimeout: 2
-  _matchingHostPlayerMax: 1
+  _matchingHostPlayerMax: 2
   _shutdownTimeout: 2

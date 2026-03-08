@@ -9,6 +9,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 8569274294894674068}
+  - component: {fileID: 410987212176367061}
   m_Layer: 0
   m_Name: MinionVisuals
   m_TagString: Untagged
@@ -33,6 +34,28 @@ Transform:
   - {fileID: 59072155837541566}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &410987212176367061
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1926325569786796739}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 390f7b11d84f64a49a55b6f795e1fe3f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MinionColor
+  _material: {fileID: 2100000, guid: c46c61b2257e8d845a882005ddb775f3, type: 2}
+  _tankColorMaterials:
+  - renderer: {fileID: 5585252298610476672}
+    elementIndex: 0
+  - renderer: {fileID: 1950097680014955695}
+    elementIndex: 0
+  - renderer: {fileID: 6676407069222370350}
+    elementIndex: 0
+  - renderer: {fileID: 1357768389804206504}
+    elementIndex: 1
 --- !u!1 &9051678548490119708
 GameObject:
   m_ObjectHideFlags: 0
@@ -219,5 +242,25 @@ PrefabInstance:
 --- !u!4 &686196118956885372 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 06cdc8d71bc5371408b340eb71884fd3, type: 3}
+  m_PrefabInstance: {fileID: 1013137024163521175}
+  m_PrefabAsset: {fileID: 0}
+--- !u!23 &1357768389804206504 stripped
+MeshRenderer:
+  m_CorrespondingSourceObject: {fileID: -7144782785321333953, guid: 06cdc8d71bc5371408b340eb71884fd3, type: 3}
+  m_PrefabInstance: {fileID: 1013137024163521175}
+  m_PrefabAsset: {fileID: 0}
+--- !u!23 &1950097680014955695 stripped
+MeshRenderer:
+  m_CorrespondingSourceObject: {fileID: 1522006957048395320, guid: 06cdc8d71bc5371408b340eb71884fd3, type: 3}
+  m_PrefabInstance: {fileID: 1013137024163521175}
+  m_PrefabAsset: {fileID: 0}
+--- !u!23 &5585252298610476672 stripped
+MeshRenderer:
+  m_CorrespondingSourceObject: {fileID: 4867739868979831831, guid: 06cdc8d71bc5371408b340eb71884fd3, type: 3}
+  m_PrefabInstance: {fileID: 1013137024163521175}
+  m_PrefabAsset: {fileID: 0}
+--- !u!23 &6676407069222370350 stripped
+MeshRenderer:
+  m_CorrespondingSourceObject: {fileID: -3267293247009464647, guid: 06cdc8d71bc5371408b340eb71884fd3, type: 3}
   m_PrefabInstance: {fileID: 1013137024163521175}
   m_PrefabAsset: {fileID: 0}

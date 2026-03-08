@@ -60,18 +60,21 @@ public class GameController : MonoSingleton<GameController>
         _players.Remove(player.OwnerClientId);
     }
 
-    public Transform GetSpawnTransform( int temaNo )
+    public Transform GetSpawnTransform( GameConfig.Team team )
     {
-        if ( _spawnPoint.Count > temaNo )
+        if( team == GameConfig.Team.Team_A )
         {
-            temaNo = 0; // テストしやすいように一旦0をいれておく.
-            return _spawnPoint[temaNo];
+            return _spawnPoint[0];
+        }
+        else if (team == GameConfig.Team.Team_B)
+        {
+            return _spawnPoint[1];
         }
 
         return transform;
     }
 
-    public void SpawnMinionWave(int teamId, int laneId)
+    public void SpawnMinionWave(GameConfig.Team team, GameConfig.Lane lane)
     {
         if (!_networkController.IsServer) return;
 
@@ -83,12 +86,12 @@ public class GameController : MonoSingleton<GameController>
 
         // サーバー側で生成してSpawnOwner割当.
         var waveInstance = Instantiate(_minionWavePrefab);
+        Debug.Log($"SpawnWithOwnership team:{team} lane:{lane}");
         waveInstance.NetworkObject.SpawnWithOwnership(NetworkManager.Singleton.LocalClientId);
         
-        // Spawnと同時におくるVariableの初期化.
-        // ここでのVariableの変更はクライアントのSpawn時に取得可能.
-        // HostだけはSetUpServerの中でInitial実行されます。
-        waveInstance.SetUpServer(teamId, laneId);
-        Debug.Log($"SpawnMinionWave teamId:{teamId} laneId:{laneId}");
+        Debug.Log($"SetUpServer team:{team} lane:{lane}");
+        // サーバー側の初期化処理.
+        waveInstance.SetUpServer(team, lane);
+        //Debug.Log($"SpawnMinionWave team:{team} lane:{lane}");
     }
 }

@@ -168,12 +168,12 @@ public class GameNetworkController : NetworkBehaviour
         Debug.Log($"ExecuteSpawn clientId:{clientId}");
 
         // まだチーム分けないので仮の初期位置割当.
-        var teamNo = (int)clientId % 2;
+        var team = GameConfig.Team.Team_A + (int)clientId % 2;
         var spawnPoint = transform;
         var gController = GameController.Instance;
         if ( gController!=null)
         {
-            spawnPoint = gController.GetSpawnTransform(teamNo);
+            spawnPoint = gController.GetSpawnTransform(team);
         }
         Vector3 targetPosition = spawnPoint.position; 
         
@@ -188,9 +188,12 @@ public class GameNetworkController : NetworkBehaviour
         GameObject instance = Instantiate(prefab, targetPosition, Quaternion.identity);
 
         var netObj = instance.GetComponent<NetworkObject>();
+        var networkPlayer = netObj.GetComponent<NetworkPlayer>();
         
         // PlayerObject として Spawn
         netObj.SpawnAsPlayerObject(clientId);
+
+        networkPlayer.SetUpServer(team);
     }
 
     // PlayerPrefabのロード要求.
