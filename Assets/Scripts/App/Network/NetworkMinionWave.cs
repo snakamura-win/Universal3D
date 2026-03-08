@@ -183,7 +183,7 @@ public class NetworkMinionWave : NetworkBehaviour
             spawnPos.y = startPos.y;
 
             Debug.Log($"minion[{i}]:spawnPos team:{Team} lane:{Lane}");
-            waveData.SetUnit(i, new MinionUnitData { Position = spawnPos, Hp = 100, State = MinionState.Idle, IsDead = false});
+            waveData.SetUnit(i, new MinionUnitData { Position = spawnPos, Hp = 100, State = MinionState.Idle});
         }
 
          _netWaveData.Value = waveData;
@@ -411,7 +411,6 @@ public class NetworkMinionWave : NetworkBehaviour
         if (unit.Hp <= 0)
         {
             unit.Hp = 0;
-            unit.IsDead = true;            // 死亡時は即時同期をリクエスト
             unit.State = MinionState.Dead;
             _forceSync = true;
         }

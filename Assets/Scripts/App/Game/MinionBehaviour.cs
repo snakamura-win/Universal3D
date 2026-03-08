@@ -9,23 +9,22 @@ public struct MinionUnitData : INetworkSerializable, IEquatable<MinionUnitData>
     public Vector3 Position;
     public int Hp;
     public MinionState State;
-    public bool IsDead;
 
     public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
     {
         serializer.SerializeValue(ref Position);
         serializer.SerializeValue(ref Hp);
         serializer.SerializeValue(ref State);
-        serializer.SerializeValue(ref IsDead);
     }
 
     public bool Equals(MinionUnitData other)
     {
         return Position == other.Position &&
                Hp == other.Hp &&
-               State == other.State &&
-               IsDead == other.IsDead;
+               State == other.State;
     }
+
+    public bool IsDead => State == MinionState.Dead;
 }
 
 public class MinionBehaviour : MonoBehaviour
