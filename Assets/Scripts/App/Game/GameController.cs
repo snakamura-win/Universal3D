@@ -38,8 +38,8 @@ public class GameController : MonoSingleton<GameController>
         return System.Array.Empty<NetworkPlayer>();
     }
 
-    public IReadOnlyList<NetworkPlayer> GetAllyTeamWaves(GameConfig.Team team) => _playerTeams[team];
-    public IReadOnlyList<NetworkPlayer> GetEnemyTeamMinionWaves(GameConfig.Team team) => _playerTeams[GameConfig.Utils.GetEnemyTeam(team)];
+    public IReadOnlyList<NetworkPlayer> GetAllyTeamPlayers(GameConfig.Team team) => _playerTeams[team];
+    public IReadOnlyList<NetworkPlayer> GetEnemyTeamPlayers(GameConfig.Team team) => _playerTeams[GameConfig.Utils.GetEnemyTeam(team)];
 
     protected override void Awake()
     {
