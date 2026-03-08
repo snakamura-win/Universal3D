@@ -1,6 +1,7 @@
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.AI;
+using System.Collections.Generic;
 using System;
 
 [System.Serializable]
@@ -51,8 +52,14 @@ public class MinionBehaviour : MonoBehaviour
     private NetworkMinionWave _parent;
     public MinionUnitData GetUnitCopy() => _parent.WaveData.GetUnitCopy(_index);
 
-    private Vector3 _smoothVelocity;
     private Vector3 _lastPosition;
+
+    private struct StateSnapshot
+    {
+        public Vector3 Position;
+        public float ServerTime;
+    }
+    private readonly List<StateSnapshot> _snapshots = new();
 
     // サーバーサイドAI用変数
     private Vector3 _targetPos;
@@ -80,7 +87,6 @@ public class MinionBehaviour : MonoBehaviour
         _parent = parent;
         _index = index;
         _attackPath = new NavMeshPath();
-        _smoothVelocity = Vector3.zero;
 
         // 生成時に初期位置をセット.
         transform.position = GetUnitCopy().Position;
@@ -92,10 +98,16 @@ public class MinionBehaviour : MonoBehaviour
         {
             _hpUi = hpBarMananger.GetHPBar(transform, new Vector3(0f,1.5f,0f));
         }
+
+        // 初期スナップショットを追加
+        if (NetworkManager.Singleton != null && !NetworkManager.Singleton.IsServer)
+        {
+            _snapshots.Add(new StateSnapshot { Position = transform.position, ServerTime = _parent.WaveData.ServerTime });
+        }
     }
     
     // データの同期通知を受け取る
-    public void OnSynchronizeData(MinionUnitData oldData, MinionUnitData newData)
+    public void OnSynchronizeData(MinionUnitData oldData, MinionUnitData newData, float serverTime)
     {
         // HPの変化検知
         if (oldData.Hp != newData.Hp)
@@ -126,6 +138,18 @@ public class MinionBehaviour : MonoBehaviour
         }
 
         // Stateの変化検知が必要であればここに記述
+
+        // クライアント補間用のスナップショット保存
+        if (NetworkManager.Singleton != null && !NetworkManager.Singleton.IsServer)
+        {
+            _snapshots.Add(new StateSnapshot { Position = newData.Position, ServerTime = serverTime });
+
+            // 古いスナップショットを削除 (適当なバッファサイズ、例えば2秒分=40個程度)
+            if (_snapshots.Count > 40)
+            {
+                _snapshots.RemoveAt(0);
+            }
+        }
     }
 
     public bool HasReachedDestination { get; private set; }
@@ -310,12 +334,7 @@ public class MinionBehaviour : MonoBehaviour
         // クライアント上ではこの SmoothDamp でサーバー位置を追いかける
         if (!NetworkManager.Singleton.IsServer)
         {
-            transform.position = Vector3.SmoothDamp(
-                transform.position, 
-                data.Position, 
-                ref _smoothVelocity, 
-                0.1f
-            );
+            UpdateInterpolation();
         }
 
         // 進行方向に向く処理 (ローカルでの見た目制御)
@@ -339,6 +358,44 @@ public class MinionBehaviour : MonoBehaviour
 
         // 共通演出: 移動アニメーションなど
         // animator.SetInteger("State", data.State);
+    }
+
+    private void UpdateInterpolation()
+    {
+        if (_snapshots.Count == 0) return;
+
+        // 補間遅延時間の取得
+        float interpolationDelay = GameNetworkController.Instance != null ? GameNetworkController.Instance.CurrentInterpolationDelay : 0.1f;
+        
+        // 現在描画すべきサーバー時刻
+        float renderTime = (float)NetworkManager.Singleton.ServerTime.Time - interpolationDelay;
+
+        // 1. バッファの範囲外チェック
+        // まだデータが届いていない未来の時間 -> 最新の位置へ
+        if (renderTime >= _snapshots[_snapshots.Count - 1].ServerTime)
+        {
+            transform.position = _snapshots[_snapshots.Count - 1].Position;
+            return;
+        }
+        // データが古すぎる -> 最古の位置へ
+        if (renderTime <= _snapshots[0].ServerTime)
+        {
+            transform.position = _snapshots[0].Position;
+            return;
+        }
+
+        // 2. 補間計算 (線形補間)
+        for (int i = 0; i < _snapshots.Count - 1; i++)
+        {
+            if (_snapshots[i].ServerTime <= renderTime && renderTime <= _snapshots[i + 1].ServerTime)
+            {
+                StateSnapshot start = _snapshots[i];
+                StateSnapshot end = _snapshots[i + 1];
+                float t = (renderTime - start.ServerTime) / (end.ServerTime - start.ServerTime);
+                transform.position = Vector3.Lerp(start.Position, end.Position, t);
+                return;
+            }
+        }
     }
 
     public void OnDestroy()

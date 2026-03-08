@@ -282,7 +282,7 @@ public class NetworkMinionWave : NetworkBehaviour
         // 各ミニオンへデータの変化を通知する
         for (int i = 0; i < MaxMinions; i++)
         {
-            _minionBehaviours[i].OnSynchronizeData(oldData.GetUnitCopy(i), newData.GetUnitCopy(i));
+            _minionBehaviours[i].OnSynchronizeData(oldData.GetUnitCopy(i), newData.GetUnitCopy(i), newData.ServerTime);
         }
     }
 
