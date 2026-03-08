@@ -303,7 +303,7 @@ public class NetworkMinionWave : NetworkBehaviour
         }
 
         // 索敵と攻撃ロジック
-        MinionBehaviour targetEnemy = null;
+        ITarget targetEnemy = null;
 
         if (_leaderMinion != null && !currentData.GetUnitCopy(_leaderMinion.Index).IsDead)
         {
@@ -375,30 +375,50 @@ public class NetworkMinionWave : NetworkBehaviour
     }
 
     // 索敵ロジック
-    private MinionBehaviour FindNearestEnemy(Vector3 center, float range)
+    private ITarget FindNearestEnemy(Vector3 center, float range)
     {
         var enemyWaves = GameController.Instance.MinionWaveController.GetEnemyTeamMinionWaves(Team);
-        if (enemyWaves == null) return null;
 
-        MinionBehaviour nearest = null;
+        ITarget nearest = null;
         float minSqrDist = range * range;
 
-        foreach (var wave in enemyWaves)
+        // 1. 敵ミニオンの検索
+        if (enemyWaves != null)
         {
-            if (wave == null || !wave.IsSpawned) continue;
-
-            // 各Waveの生存ミニオンをチェック
-            for (int i = 0; i < MaxMinions; i++)
+            foreach (var wave in enemyWaves)
             {
-                var unitData = wave.WaveData.GetUnitCopy(i);
-                if (unitData.IsDead) continue;
+                if (wave == null || !wave.IsSpawned) continue;
 
-                // 距離チェック
-                float sqrDist = Vector3.SqrMagnitude(unitData.Position - center);
+                // 各Waveの生存ミニオンをチェック
+                for (int i = 0; i < MaxMinions; i++)
+                {
+                    var unitData = wave.WaveData.GetUnitCopy(i);
+                    if (unitData.IsDead) continue;
+
+                    // 距離チェック
+                    float sqrDist = Vector3.SqrMagnitude(unitData.Position - center);
+                    if (sqrDist < minSqrDist)
+                    {
+                        minSqrDist = sqrDist;
+                        nearest = wave.GetMinionBehaviour(i);
+                    }
+                }
+            }
+        }
+
+        // 2. 敵プレイヤーの検索
+        var enemyPlayers = GameController.Instance.GetEnemyTeamPlayers(Team);
+        if (enemyPlayers != null)
+        {
+            foreach (var player in enemyPlayers)
+            {
+                if (player == null || !player.IsSpawned || player.IsDead) continue;
+
+                float sqrDist = Vector3.SqrMagnitude(player.transform.position - center);
                 if (sqrDist < minSqrDist)
                 {
                     minSqrDist = sqrDist;
-                    nearest = wave.GetMinionBehaviour(i);
+                    nearest = player;
                 }
             }
         }

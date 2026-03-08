@@ -45,7 +45,7 @@ public struct MinionUnitData : INetworkSerializable, IEquatable<MinionUnitData>
     public bool IsDead => State == MinionState.Dead;
 }
 
-public class MinionBehaviour : MonoBehaviour
+public class MinionBehaviour : MonoBehaviour, ITarget
 {
     private int _index;
     public int Index => _index;
@@ -73,7 +73,7 @@ public class MinionBehaviour : MonoBehaviour
     // 攻撃用
     private NavMeshPath _attackPath;
     private int _attackPathCornerIndex;
-    private MinionBehaviour _currentAttackTarget;
+    private ITarget _currentAttackTarget;
     private Vector3 _attackDestination;
     private float _attackTimer;
     private const float AttackInterval = 1.0f;
@@ -153,6 +153,7 @@ public class MinionBehaviour : MonoBehaviour
     }
 
     public bool HasReachedDestination { get; private set; }
+    public bool IsDead => GetUnitCopy().IsDead;
 
     // 役割の設定
     public void SetRole(bool isLeader, MinionBehaviour leader, Vector3 offset)
@@ -191,7 +192,7 @@ public class MinionBehaviour : MonoBehaviour
     }
 
     // サーバー: 毎フレームの個別判断ロジック
-    public void OnUpdateAI(ref MinionUnitData data, MinionBehaviour waveTarget)
+    public void OnUpdateAI(ref MinionUnitData data, ITarget waveTarget)
     {
         if (data.IsDead) return;
 
@@ -287,7 +288,7 @@ public class MinionBehaviour : MonoBehaviour
         }
     }
 
-    private void CalculateAttackPath(MinionBehaviour target)
+    private void CalculateAttackPath(ITarget target)
     {
         _currentAttackTarget = target;
 

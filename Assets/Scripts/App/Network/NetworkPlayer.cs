@@ -61,7 +61,7 @@ public struct MoveCommand
 }
 
 [RequireComponent(typeof(PlayerInput))] // Input Systemのコンポーネントを必須に
-public class NetworkPlayer : NetworkBehaviour
+public class NetworkPlayer : NetworkBehaviour, ITarget
 {
     [SerializeField]
     private GameObject _collider;
@@ -107,6 +107,25 @@ public class NetworkPlayer : NetworkBehaviour
     private CharacterState _lastSentState;
     private GameConfig.Team _team;
     public GameConfig.Team Team => _team;
+
+    // HP管理
+    private readonly NetworkVariable<int> _hp = new(100, writePerm: NetworkVariableWritePermission.Server);
+    public bool IsDead => _hp.Value <= 0;
+
+    public void SetDamage(int damage)
+    {
+        if (IsServer)
+        {
+            int current = _hp.Value;
+            int next = Mathf.Max(0, current - damage);
+            if (current != next)
+            {
+                _hp.Value = next;
+            }
+            // いったん無敵.
+            _hp.Value = 100;
+        }
+    }
 
     private void Awake()
     {
