@@ -4,7 +4,7 @@ using System;
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.AI;
-using UnityEditor;
+
 public enum MinionState
 {
     InValid = 0,
@@ -272,7 +272,7 @@ public class NetworkMinionWave : NetworkBehaviour
 
             // 初期購読がおわったので監視をはずす.
             _initialData.OnValueChanged -= OnInitialDataChanged;
-            _netWaveData.OnValueChanged -= OnWaveDataChanged;
+            _netWaveData.OnValueChanged -= OnInitialDataChanged;
         }
     }
 
@@ -411,8 +411,8 @@ public class NetworkMinionWave : NetworkBehaviour
         if (unit.Hp <= 0)
         {
             unit.Hp = 0;
-            unit.IsDead = true;
-            // 死亡時は即時同期をリクエスト
+            unit.IsDead = true;            // 死亡時は即時同期をリクエスト
+            unit.State = MinionState.Dead;
             _forceSync = true;
         }
 

@@ -88,7 +88,7 @@ public class MinionBehaviour : MonoBehaviour
             if (_hpUi != null)
             {
                 _hpUi.SetHP((float)newData.Hp, 100f);
-                if ( newData.Hp <= 0 )
+                if ( newData.Hp <= 0 || newData.IsDead )
                 {
                     HPBarManager.Instance?.ReleaseBar(_hpUi);
                     _hpUi = null;
