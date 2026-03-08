@@ -50,6 +50,7 @@ public struct MinionWaveInitialData : INetworkSerializable, IEquatable<MinionWav
 // 1部隊のミニオンを一つの塊として同期させる.
 public struct MinionWaveData : INetworkSerializable, IEquatable<MinionWaveData>
 {
+    public float ServerTime;
     // Fixed fields for max 6 minions to avoid dynamic array serialization issues
     private MinionUnitData Unit0, Unit1, Unit2;
 
@@ -76,16 +77,16 @@ public struct MinionWaveData : INetworkSerializable, IEquatable<MinionWaveData>
 
     public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
     {
+        serializer.SerializeValue(ref ServerTime);
         serializer.SerializeValue(ref Unit0);
         serializer.SerializeValue(ref Unit1);
         serializer.SerializeValue(ref Unit2);
     }
 
+    // 送るごとにServerTimeは更新するのでServerTimeのみでEquals判定.
     public bool Equals(MinionWaveData other)
     {
-        return Unit0.Equals(other.Unit0) &&
-               Unit1.Equals(other.Unit1) &&
-               Unit2.Equals(other.Unit2);
+        return ServerTime == other.ServerTime;
     }
 
     public bool InValid()
@@ -185,7 +186,8 @@ public class NetworkMinionWave : NetworkBehaviour
             Debug.Log($"minion[{i}]:spawnPos team:{Team} lane:{Lane}");
             waveData.SetUnit(i, new MinionUnitData(spawnPos, 100, MinionState.Idle));
         }
-         _netWaveData.Value = waveData;
+        waveData.ServerTime = NetworkManager.Singleton.ServerTime.TimeAsFloat;
+        _netWaveData.Value = waveData;
     }
 
     public override void OnNetworkSpawn()
@@ -359,6 +361,7 @@ public class NetworkMinionWave : NetworkBehaviour
             _forceSync = false;
             // NetworkVariableは内部で値の変更をチェックし、変更があった場合のみ送信します。
             // そのため、ここでの明示的な比較は不要です。
+            _serverCacheWaveData.ServerTime = NetworkManager.Singleton.ServerTime.TimeAsFloat;
             _netWaveData.Value = _serverCacheWaveData;
         }
     }
