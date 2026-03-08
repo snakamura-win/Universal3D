@@ -335,8 +335,8 @@ public class NetworkPlayer : NetworkBehaviour, ITarget
 
         // 自分をいったん無視レイヤーへ移動.
         _collider.layer = LayerMask.NameToLayer("Ignore Raycast");
-        // Mapと他プレイヤーのみ対象.
-        int layerMask = LayerMask.GetMask("Player", "Map");
+        // Player/Map/Minionのみ対象.
+        int layerMask = LayerMask.GetMask("Player", "Map", "Minion");
 
         if (Physics.Raycast(ray, out var hit, Mathf.Infinity, layerMask))
         {
