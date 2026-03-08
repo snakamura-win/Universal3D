@@ -128,7 +128,7 @@ public class NetworkMinionWave : NetworkBehaviour
     // サーバーサイドキャッシュと同期設定
     private MinionWaveData _serverCacheWaveData;
     private float _serverSyncTimer;
-    private const float ServerSyncInterval = 0.1f; // 1秒間に10回同期
+    private const float ServerSyncInterval = 0.05f; // 1秒間に20回同期(50msec間隔.)
     private bool _forceSync; // 即時同期フラグ
 
     // Serverで生成時に初期化.
@@ -354,10 +354,18 @@ public class NetworkMinionWave : NetworkBehaviour
         }
 
         // --- 定期的なネットワーク同期 ---
-        _serverSyncTimer += Time.deltaTime;
+        _serverSyncTimer += Time.unscaledDeltaTime;
         if (_forceSync || _serverSyncTimer >= ServerSyncInterval)
         {
-            _serverSyncTimer = 0f;
+            while(_serverSyncTimer >= ServerSyncInterval)
+            {
+                _serverSyncTimer -= ServerSyncInterval;
+                if ( _serverSyncTimer < 0f )
+                {
+                    _serverSyncTimer = 0f;
+                }
+            }
+  
             _forceSync = false;
             // NetworkVariableは内部で値の変更をチェックし、変更があった場合のみ送信します。
             // そのため、ここでの明示的な比較は不要です。
