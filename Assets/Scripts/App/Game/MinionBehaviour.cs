@@ -56,7 +56,7 @@ public class MinionBehaviour : MonoBehaviour
 
     private struct StateSnapshot
     {
-        public Vector3 Position;
+        public MinionUnitData UnitData;
         public float ServerTime;
     }
     private readonly List<StateSnapshot> _snapshots = new();
@@ -102,7 +102,7 @@ public class MinionBehaviour : MonoBehaviour
         // 初期スナップショットを追加
         if (NetworkManager.Singleton != null && !NetworkManager.Singleton.IsServer)
         {
-            _snapshots.Add(new StateSnapshot { Position = transform.position, ServerTime = _parent.WaveData.ServerTime });
+            _snapshots.Add(new StateSnapshot { UnitData = GetUnitCopy(), ServerTime = _parent.WaveData.ServerTime });
         }
     }
     
@@ -142,7 +142,7 @@ public class MinionBehaviour : MonoBehaviour
         // クライアント補間用のスナップショット保存
         if (NetworkManager.Singleton != null && !NetworkManager.Singleton.IsServer)
         {
-            _snapshots.Add(new StateSnapshot { Position = newData.Position, ServerTime = serverTime });
+            _snapshots.Add(new StateSnapshot { UnitData = newData, ServerTime = serverTime });
 
             // 古いスナップショットを削除 (適当なバッファサイズ、例えば2秒分=40個程度)
             if (_snapshots.Count > 40)
@@ -374,13 +374,13 @@ public class MinionBehaviour : MonoBehaviour
         // まだデータが届いていない未来の時間 -> 最新の位置へ
         if (renderTime >= _snapshots[_snapshots.Count - 1].ServerTime)
         {
-            transform.position = _snapshots[_snapshots.Count - 1].Position;
+            transform.position = _snapshots[_snapshots.Count - 1].UnitData.Position;
             return;
         }
         // データが古すぎる -> 最古の位置へ
         if (renderTime <= _snapshots[0].ServerTime)
         {
-            transform.position = _snapshots[0].Position;
+            transform.position = _snapshots[0].UnitData.Position;
             return;
         }
 
@@ -392,7 +392,7 @@ public class MinionBehaviour : MonoBehaviour
                 StateSnapshot start = _snapshots[i];
                 StateSnapshot end = _snapshots[i + 1];
                 float t = (renderTime - start.ServerTime) / (end.ServerTime - start.ServerTime);
-                transform.position = Vector3.Lerp(start.Position, end.Position, t);
+                transform.position = Vector3.Lerp(start.UnitData.Position, end.UnitData.Position, t);
                 return;
             }
         }
